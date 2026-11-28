@@ -2,3 +2,47 @@
 
 # docker compose pull
 # docker compose up -d
+
+services:
+  traefik:
+    image: traefik:v3.8
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false   # solo publica lo que tenga traefik.enable=true
+      - --entrypoints.web.address=:80
+      - --api.insecure=true                         # panel, solo para pruebas
+      - --accesslog=true                            # registra cada petición
+    ports:
+      - "${PORT_TRAEFIK}:80"                        # puerto externo para acceder a la API
+      - "127.0.0.1:8181:8080"                       # puerto externo para acceder al panel de Traefik (solo local)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: always
+
+  auth:
+    image: papijuan/glacial:auth-1.0.0
+    deploy:
+      replicas: 3
+    environment:
+      PORT_AUTH: ${PORT_AUTH}
+      PRIVATE_KEY: ${PRIVATE_KEY}
+      PUBLIC_KEY: ${PUBLIC_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC}
+      URL_DOMAIN: ${URL_DOMAIN}
+    volumes:
+      - ./shared-keys/shared-keys-private:/shared-keys/shared-keys-private:ro
+      - ./shared-keys/shared-keys-public:/shared-keys/shared-keys-public:ro
+    labels:
+      - traefik.enable=true
+      # Router: qué URL van a auth
+      - traefik.http.routers.auth.rule=PathPrefix(`/api/auth`) || PathPrefix(`/api/users`) || PathPrefix(`/api/roles`)
+      - traefik.http.routers.auth.entrypoints=web
+      # Service: puerto interno de tu API
+      - traefik.http.services.auth.loadbalancer.server.port=${PORT_AUTH}
+      # Middleware: 20 peticiones por segundo, con ráfagas de hasta 40
+      - traefik.http.middlewares.limite.ratelimit.average=20
+      - traefik.http.middlewares.limite.ratelimit.burst=40
+      - traefik.http.routers.auth.middlewares=limite
+    restart: always
