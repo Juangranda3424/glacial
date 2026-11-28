@@ -1,0 +1,37 @@
+import type { ErrorRequestHandler } from 'express';
+import jwt from 'jsonwebtoken';
+import { ZodError } from 'zod';
+import { HttpError } from '../errors/http.error.js';
+
+export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (err instanceof ZodError) {
+        res.status(400).json({
+            message: 'Datos inválidos',
+            errors: err.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+        });
+        return;
+    }
+    if (err instanceof HttpError) {
+        res.status(err.status).json({ message: err.message });
+        return;
+    }
+    if (err instanceof jwt.JsonWebTokenError) {
+        res.status(401).json({ message: 'Token inválido o vencido' });
+        return;
+    }
+    // Códigos de PostgreSQL / Supabase
+    if (err?.code === '23505') {
+        res.status(409).json({ message: 'Ya existe un registro con esos datos' });
+        return;
+    }
+    if (err?.code === '23503' || err?.code === '22P02') {
+        res.status(400).json({ message: 'Referencia o identificador inválido' });
+        return;
+    }
+    if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ message: 'JSON mal formado' });
+        return;
+    }
+    console.error(err);
+    res.status(500).json({ message: 'Error interno del servidor' });
+};
