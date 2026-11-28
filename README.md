@@ -107,6 +107,20 @@ src/
 ├── repositories/
 ```
 
+o 
+
+```
+src/
+├── controllers/
+├── entities/
+├── routes/
+├── services/
+├── dto/
+├── config/
+├── middlewares/
+├── repositories/
+```
+
 # Commits Semánticos
 
 Se recomienda seguir una convención de commits semánticos para mantener un historial de cambios claro y organizado. A continuación, se muestra un ejemplo de cómo podrían ser los mensajes de commit:
