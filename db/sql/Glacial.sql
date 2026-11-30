@@ -1,7 +1,7 @@
 /*==============================================================*/
 /* DBMS:      PostgreSQL (14+) / Supabase                       */
 /* Script:    Glacial / Inventory and Sales                     */
-/* Contents:  1) Tables  2) Foreign keys  3) RLS  4) Seed data  */
+/* Contents:  1) Tables  2) FKs  2b) Functions  3) RLS  4) Seed */
 /* WARNING:   the cleanup block DROPS the existing tables       */
 /*                                                              */
 /* Design notes:                                                */
@@ -35,6 +35,7 @@ drop table if exists ROL cascade;
 drop table if exists PERSONA cascade;
 
 -- Helper functions from the previous (Supabase Auth based) version
+drop function if exists public.fn_registrar_movimiento(uuid, uuid, varchar, integer, varchar);
 drop function if exists public.fn_tiene_rol(text);
 drop function if exists public.fn_es_admin();
 drop function if exists public.fn_es_bodeguero();
@@ -158,7 +159,11 @@ create table PRODUCTO (
    URL_MODELO_3D        VARCHAR(255)         null,
    ESTADO               BOOLEAN              not null default true,
    constraint PK_PRODUCTO primary key (ID_PRODUCTO),
-   constraint UQ_PRODUCTO_SKU unique (CODIGO_SKU)
+   constraint UQ_PRODUCTO_SKU unique (CODIGO_SKU),
+   constraint CK_PRODUCTO_STOCK check (STOCK_ACTUAL >= 0),
+   constraint CK_PRODUCTO_PRECIO check (PRECIO_UNITARIO >= 0),
+   constraint CK_PRODUCTO_REORDEN check (PUNTO_REORDEN >= 0),
+   constraint CK_PRODUCTO_ABC check (CLASIFICACION_ABC in ('A','B','C'))
 );
 
 comment on table PRODUCTO is 'Inventory and 3D/AR module';
@@ -173,7 +178,8 @@ create table ALERTASTOCKCRITICO (
    STOCK_DETECTADO      INTEGER              not null,
    ESTADO_ALERTA        VARCHAR(30)          not null,
    FECHA_GENERACION     TIMESTAMP            not null default current_timestamp,
-   constraint PK_ALERTASTOCKCRITICO primary key (ID_ALERTA_STOCK)
+   constraint PK_ALERTASTOCKCRITICO primary key (ID_ALERTA_STOCK),
+   constraint CK_ALERTA_ESTADO check (ESTADO_ALERTA in ('PENDIENTE','RESUELTA'))
 );
 
 comment on table ALERTASTOCKCRITICO is 'Inventory and 3D/AR module';
@@ -191,12 +197,16 @@ create table MOVIMIENTOINVENTARIO (
    STOCK_RESULTANTE     INTEGER              not null,
    OBSERVACION          VARCHAR(200)         null,
    FECHA_MOVIMIENTO     TIMESTAMP            not null default current_timestamp,
-   constraint PK_MOVIMIENTOINVENTARIO primary key (ID_MOVIMIENTO)
+   constraint PK_MOVIMIENTOINVENTARIO primary key (ID_MOVIMIENTO),
+   constraint CK_MOVIMIENTO_TIPO check (TIPO_MOVIMIENTO in ('ENTRADA','SALIDA','AJUSTE_POSITIVO','AJUSTE_NEGATIVO')),
+   constraint CK_MOVIMIENTO_CANTIDAD check (CANTIDAD > 0),
+   constraint CK_MOVIMIENTO_STOCK check (STOCK_RESULTANTE >= 0)
 );
 
 comment on table MOVIMIENTOINVENTARIO is 'Inventory and 3D/AR module';
 create index IDX_MOVIMIENTO_PRODUCTO_FK on MOVIMIENTOINVENTARIO (ID_PRODUCTO);
 create index IDX_MOVIMIENTO_USUARIO_FK on MOVIMIENTOINVENTARIO (ID_USUARIO_BODEGUERO);
+create index IDX_MOVIMIENTO_PRODUCTO_FECHA on MOVIMIENTOINVENTARIO (ID_PRODUCTO, FECHA_MOVIMIENTO);
 
 /*--------------------------------------------------------------*/
 /* Table: PROVEEDOR                                             */
@@ -392,6 +402,89 @@ alter table DETALLEPEDIDO
    add constraint FK_DETALLE_PRODUCTO foreign key (ID_PRODUCTO)
       references PRODUCTO (ID_PRODUCTO)
       on delete restrict on update restrict;
+
+/*==============================================================*/
+/* 2b. FUNCTIONS: kardex                                        */
+/*     fn_registrar_movimiento: atómica (bloquea el producto,   */
+/*     valida stock, actualiza PRODUCTO, inserta el movimiento  */
+/*     y gestiona la alerta). Errores propios:                  */
+/*       GL001 = producto no existe / inactivo                  */
+/*       GL002 = stock insuficiente                             */
+/*==============================================================*/
+create or replace function public.fn_registrar_movimiento(
+   p_id_producto uuid,
+   p_id_usuario  uuid,
+   p_tipo        varchar,
+   p_cantidad    integer,
+   p_observacion varchar default null
+) returns public.movimientoinventario
+language plpgsql
+set search_path = public
+as $$
+declare
+   v_producto public.producto%rowtype;
+   v_delta    integer;
+   v_stock    integer;
+   v_mov      public.movimientoinventario%rowtype;
+begin
+   if p_cantidad is null or p_cantidad <= 0 then
+      raise exception 'La cantidad debe ser mayor a 0' using errcode = '22023';
+   end if;
+
+   if p_tipo not in ('ENTRADA','SALIDA','AJUSTE_POSITIVO','AJUSTE_NEGATIVO') then
+      raise exception 'Tipo de movimiento inválido: %', p_tipo using errcode = '22023';
+   end if;
+
+   select * into v_producto
+     from public.producto
+    where id_producto = p_id_producto
+      for update;
+
+   if not found or not v_producto.estado then
+      raise exception 'Producto no encontrado o inactivo' using errcode = 'GL001';
+   end if;
+
+   v_delta := case when p_tipo in ('ENTRADA','AJUSTE_POSITIVO') then p_cantidad else -p_cantidad end;
+   v_stock := v_producto.stock_actual + v_delta;
+
+   if v_stock < 0 then
+      raise exception 'Stock insuficiente: disponible %, solicitado %',
+         v_producto.stock_actual, p_cantidad using errcode = 'GL002';
+   end if;
+
+   update public.producto set stock_actual = v_stock where id_producto = p_id_producto;
+
+   insert into public.movimientoinventario
+      (id_producto, id_usuario_bodeguero, tipo_movimiento, cantidad, stock_resultante, observacion)
+   values
+      (p_id_producto, p_id_usuario, p_tipo, p_cantidad, v_stock, p_observacion)
+   returning * into v_mov;
+
+   -- Alerta de stock crítico: se crea una sola pendiente por producto
+   if v_stock <= v_producto.punto_reorden then
+      if v_delta < 0 and not exists (
+         select 1 from public.alertastockcritico
+          where id_producto = p_id_producto and estado_alerta = 'PENDIENTE'
+      ) then
+         insert into public.alertastockcritico (id_producto, stock_detectado, estado_alerta)
+         values (p_id_producto, v_stock, 'PENDIENTE');
+      end if;
+   else
+      -- Se repuso por encima del punto de reorden: las alertas pendientes se resuelven
+      update public.alertastockcritico
+         set estado_alerta = 'RESUELTA'
+       where id_producto = p_id_producto and estado_alerta = 'PENDIENTE';
+   end if;
+
+   return v_mov;
+end;
+$$;
+
+-- Solo el backend (service_role) puede ejecutarla
+revoke all on function public.fn_registrar_movimiento(uuid, uuid, varchar, integer, varchar)
+   from public, anon, authenticated;
+grant execute on function public.fn_registrar_movimiento(uuid, uuid, varchar, integer, varchar)
+   to service_role;
 
 /*==============================================================*/
 /* 3. ROW LEVEL SECURITY                                        */
