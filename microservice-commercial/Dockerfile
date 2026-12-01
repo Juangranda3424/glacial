@@ -23,6 +23,6 @@ COPY --chown=app:app --from=deps /usr/local/lib/python3.12/site-packages /usr/lo
 COPY --chown=app:app --from=deps /usr/local/bin /usr/local/bin
 COPY --chown=app:app src ./src
 
-EXPOSE 3002
+EXPOSE 3003
 
-CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "3002"]
+CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "3003"]

@@ -41,7 +41,7 @@ class Config:
 public_key_value = os.getenv("PUBLIC_KEY", str(BASE_DIR / "shared-keys" / "shared-keys-public" / "public.pem"))
 
 config = Config(
-    port=int(os.getenv("PORT_COMMERCIAL", 3002)),
+    port=int(os.getenv("PORT_COMMERCIAL", 3003)),
     frontend_url=get_env("URL_DOMAIN", "http://localhost:5173"),
     jwt=JwtConfig(
         public_key=load_public_key(public_key_value),
