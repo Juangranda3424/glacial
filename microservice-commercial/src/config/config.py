@@ -49,6 +49,6 @@ config = Config(
     supabase=SupabaseConfig(
         url=get_env("SUPABASE_URL"),
         public_url=get_env("SUPABASE_URL_PUBLIC"),
-        key=get_env("SUPABASE_KEY"),
+        key=get_env("SUPABASE_SECRET_KEY"),
     ),
 )

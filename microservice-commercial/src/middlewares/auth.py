@@ -3,7 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jwt import PyJWTError
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
-from src.config import config
+from src.config.config import config
 
 security = HTTPBearer()
 

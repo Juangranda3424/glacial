@@ -46,3 +46,55 @@ services:
       - traefik.http.middlewares.limite.ratelimit.burst=40
       - traefik.http.routers.auth.middlewares=limite
     restart: always
+
+  inventory-kardex:
+    image: papijuan/glacial:inventory-kardex-1.0.0
+    deploy:
+      replicas: 3
+    environment:
+      PORT_INVENTORY_KARDEX: ${PORT_INVENTORY_KARDEX}
+      PUBLIC_KEY: ${PUBLIC_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC}
+      URL_DOMAIN: ${URL_DOMAIN}
+    volumes:
+      - ./shared-keys/shared-keys-public:/shared-keys/shared-keys-public:ro
+    labels:
+      - traefik.enable=true
+      # Router: qué URL van a inventory-kardex
+      - traefik.http.routers.inventory-kardex.rule=PathPrefix(`/api/categories`) || PathPrefix(`/api/products`) || PathPrefix(`/api/movements`) || PathPrefix(`/api/kardex`)
+      - traefik.http.routers.inventory-kardex.entrypoints=web
+      # Service: puerto interno de tu API
+      - traefik.http.services.inventory-kardex.loadbalancer.server.port=${PORT_INVENTORY_KARDEX}
+      # Middleware: 20 peticiones por segundo, con ráfagas de hasta 40
+      - traefik.http.middlewares.limite.ratelimit.average=20
+      - traefik.http.middlewares.limite.ratelimit.burst=40
+      - traefik.http.routers.inventory-kardex.middlewares=limite
+    restart: always
+  
+  commercial:
+    image: papijuan/glacial:commercial-1.0.0
+    deploy:
+      replicas: 3
+    environment:
+      PORT_COMMERCIAL: ${PORT_COMMERCIAL}
+      PUBLIC_KEY: ${PUBLIC_KEY}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC}
+      URL_DOMAIN: ${URL_DOMAIN}
+    volumes:
+      - ./shared-keys/shared-keys-public:/shared-keys/shared-keys-public:ro
+    labels:
+      - traefik.enable=true
+      # Router: qué URL van a commercial
+      - traefik.http.routers.commercial.rule=PathPrefix(`/api/proveedores`) || PathPrefix(`/api/perfiles-consumo`) || PathPrefix(`/api/notificaciones`) || PathPrefix(`/api/solicitudes-reabastecimiento`) || PathPrefix(`/api/pedidos`)
+      - traefik.http.routers.commercial.entrypoints=web
+      # Service: puerto interno de tu API
+      - traefik.http.services.commercial.loadbalancer.server.port=${PORT_COMMERCIAL}
+      # Middleware: 20 peticiones por segundo, con ráfagas de hasta 40
+      - traefik.http.middlewares.limite.ratelimit.average=20
+      - traefik.http.middlewares.limite.ratelimit.burst=40
+      - traefik.http.routers.commercial.middlewares=limite
+    restart: always

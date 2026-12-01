@@ -1,6 +1,10 @@
 # docker build -t brayan/glacial:commercial-1.0.0 .
 # docker push brayan/glacial:commercial-1.0.0
 
+# docker build -t papijuan/glacial:commercial-1.0.0 .
+# docker push papijuan/glacial:commercial-1.0.0
+
+
 FROM python:3.12-slim AS base
 
 WORKDIR /app
