@@ -5,12 +5,14 @@
 # Virtual Environment
 venv/
 env/
+.venv/
 
 # Python
 __pycache__/
 *.pyc
 *.pyo
 *.egg-info/
+.pytest_cache/
 
 # IDE
 .vscode/
