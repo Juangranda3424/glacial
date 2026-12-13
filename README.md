@@ -136,10 +136,108 @@ chore: Actualizar dependencias del proyecto
 
 # Instrucciones para la generación de claves RSA
 
-### Para generar un par de claves RSA, puedes utilizar el siguiente script `keypair.sh` que se encuentra en la carpeta `shared-keys` del proyecto. Este script utiliza OpenSSL para generar las claves y guardarlas en la carpeta `shared-keys`.
+Los microservicios usan JWT firmados con **RS256**: `microservice-auth` firma con la llave privada y los demás microservicios (`microservice-commercial`, `microservice-inventory-kardex`, etc.) verifican con la llave pública. Todos deben compartir el mismo par de claves.
 
-Como se muestra a continuación, el script `keypair.sh` generará un par de claves RSA (una privada y una pública) y las guardará en la carpeta `shared-keys`. Asegúrate de tener OpenSSL instalado en tu sistema para ejecutar este script correctamente.
+El par se genera con OpenSSL usando los scripts de la carpeta `shared-keys`:
 
 ```
+shared-keys/
+├── keypair.sh                              # Linux / macOS / Git Bash
+├── keypair.ps1                             # Windows (PowerShell)
+├── shared-keys-private/private.pem         # llave privada (solo auth la lee)
+└── shared-keys-public/public.pem           # llave pública
+```
+
+### Requisito
+
+Tener OpenSSL instalado y disponible en el `PATH`:
+
+```bash
+openssl version
+```
+
+En Windows puedes instalarlo con `winget install ShiningLight.OpenSSL` o usar la versión incluida con Git para Windows.
+
+### Generar las claves
+
+Desde la raíz del proyecto, ejecuta el script según tu sistema operativo:
+
+```bash
+# Linux, macOS o Git Bash
 bash shared-keys/keypair.sh
 ```
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File shared-keys/keypair.ps1
+```
+
+Ambos scripts generan un par RSA de 2048 bits, crean las carpetas si no existen y dejan los archivos en las rutas que ya usan los `.env`:
+
+```
+PRIVATE_KEY=../shared-keys/shared-keys-private/private.pem
+PUBLIC_KEY=../shared-keys/shared-keys-public/public.pem
+```
+
+### Verificar que el par es correcto
+
+Las dos llaves deben tener el mismo módulo RSA:
+
+```bash
+openssl rsa -in shared-keys/shared-keys-private/private.pem -noout -modulus
+openssl rsa -pubin -in shared-keys/shared-keys-public/public.pem -noout -modulus
+```
+
+Si el resultado de ambos comandos es idéntico, la llave pública corresponde a la privada y los tokens firmados por `microservice-auth` podrán verificarse en el resto de microservicios.
+
+### Consideraciones
+
+- **Nunca subas las llaves al repositorio.** `shared-keys/.gitignore` ya excluye `private.pem` y `public.pem`; compártelas por un canal seguro (gestor de secretos, variables de CI, etc.).
+- Al rotar las claves hay que generar un par nuevo y reiniciar **todos** los microservicios: los tokens emitidos con la llave anterior dejarán de ser válidos.
+- En Docker, `docker-compose.yml` monta `shared-keys-private` (solo en auth) y `shared-keys-public` (en los demás servicios) como volúmenes de solo lectura, así que basta con regenerar los archivos y volver a levantar los contenedores.
+
+# Pruebas unitarias
+
+Cada microservicio tiene su propia suite de pruebas. Todas se ejecutan desde un único workflow (`.github/workflows/ci.yml`), pero cada una corre en un **job independiente**, así que un fallo o una re-ejecución de un microservicio no afecta a los demás.
+
+| Microservicio | Framework | Comando | Job en CI |
+| --- | --- | --- | --- |
+| `microservice-auth` | Vitest | `pnpm test` | `test-auth` |
+| `microservice-commercial` | Pytest | `pytest` | `test-commercial` |
+| `microservice-inventory-kardex` | Vitest | `pnpm test` | `test-inventory-kardex` |
+
+### Ejecutar las pruebas localmente
+
+Node.js / TypeScript:
+
+```bash
+cd microservice-auth
+pnpm install
+pnpm test
+```
+
+```bash
+cd microservice-inventory-kardex
+pnpm install
+pnpm test
+```
+
+Python / FastAPI:
+
+```bash
+cd microservice-commercial
+python -m venv .venv
+# Windows
+.\.venv\Scripts\python -m pip install -r requirements.txt -r requirements-dev.txt
+.\.venv\Scripts\python -m pytest
+# Linux / macOS
+# source .venv/bin/activate
+# pip install -r requirements.txt -r requirements-dev.txt
+# pytest
+```
+
+### Cómo funcionan en CI
+
+- El workflow se dispara con `push` a `dev`/`test`/`main`, con `pull_request` hacia `test`/`main` y manualmente (`workflow_dispatch`).
+- Los jobs `test-auth`, `test-commercial` y `test-inventory-kardex` corren en paralelo y de forma aislada: puedes re-ejecutar solo el que falló desde la pestaña **Actions**.
+- Las pruebas no requieren secretos ni base de datos: generan un par de claves RSA efímero y usan credenciales dummy de Supabase, de modo que nunca tocan los servicios reales.
