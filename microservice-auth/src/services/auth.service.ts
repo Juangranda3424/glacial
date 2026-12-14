@@ -4,6 +4,7 @@ import { roleRepository } from '../repositories/role.repository.js';
 import { personRepository } from '../repositories/person.repository.js';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from './jwt.service.js';
 import { hashPassword } from './hash.service.js';
+import { HttpError } from '../errors/http.error.js';
 import type { NewPerson, Person } from '../entities/entity.person.js';
 import type { Pagination } from '../entities/entity.page.js';
 
@@ -24,11 +25,11 @@ export interface UpdateProfileInput {
 /** Registro público: siempre crea un CLIENTE (el rol no se recibe del frontend) */
 export const register = async ({ person, username, password }: RegisterInput) => {
     if (await userRepository.usernameExists(username)) {
-        throw new Error('El usuario ya está registrado');
+        throw new HttpError(409, 'El usuario ya está registrado');
     }
 
     const clientRole = await roleRepository.getByName('CLIENTE');
-    if (!clientRole) throw new Error('No existe el rol CLIENTE');
+    if (!clientRole) throw new HttpError(500, 'No existe el rol CLIENTE');
 
     const user = await userRepository.createFull({
         person,
@@ -45,7 +46,7 @@ export const register = async ({ person, username, password }: RegisterInput) =>
 
 export const login = async (username: string, password: string) => {
     const user = await userRepository.verifyCredentials(username, password);
-    if (!user || !user.estado) throw new Error('Credenciales inválidas');
+    if (!user || !user.estado) throw new HttpError(401, 'Credenciales inválidas');
 
     return {
         accessToken: generateAccessToken(user),
@@ -59,7 +60,7 @@ export const refreshAccessToken = async (refreshToken: string) => {
 
     // Se vuelve a leer el usuario: así se aplican bajas y cambios de rol
     const user = await userRepository.getFull(sub);
-    if (!user || !user.estado) throw new Error('Usuario no autorizado');
+    if (!user || !user.estado) throw new HttpError(401, 'Usuario no autorizado');
 
     return { accessToken: generateAccessToken(user) };
 };
@@ -75,7 +76,7 @@ export const getProfileByIdService = (userId: string) => userRepository.getFull(
 /** Actualiza solo lo que llegue. Los roles deben poder cambiarlos solo los ADMIN */
 export const updateProfileService = async (userId: string, data: UpdateProfileInput) => {
     const current = await userRepository.getById(userId);
-    if (!current) throw new Error('Usuario no encontrado');
+    if (!current) throw new HttpError(404, 'Usuario no encontrado');
 
     const { username, password, estado, person, roleIds } = data;
 
