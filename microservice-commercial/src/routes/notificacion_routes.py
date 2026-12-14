@@ -34,8 +34,8 @@ async def get(id: str):
 @router.post(
     "/",
     summary="Crear notificación de recompra",
-    description="Crea una nueva notificación de recompra. Requiere rol ADMIN.",
-    dependencies=[Depends(has_role(['ADMIN']))]
+    description="Crea una nueva notificación de recompra. Requiere rol ADMIN o VENDEDOR.",
+    dependencies=[Depends(has_role(['ADMIN', 'VENDEDOR']))]
 )
 async def create(input: NotificacionRecompraCreateDTO):
     return await create_notificacion(input)
@@ -44,11 +44,10 @@ async def create(input: NotificacionRecompraCreateDTO):
 @router.patch(
     "/{id}",
     summary="Actualizar notificación de recompra",
-    description="Actualiza parcialmente una notificación de recompra existente. Requiere rol ADMIN.",
-    dependencies=[Depends(has_role(['ADMIN']))]
+    description="ADMIN puede actualizar cualquier notificación. El dueño solo puede cambiar el estado de envío (por ejemplo, marcarla como leída)."
 )
-async def update(id: str, input: NotificacionRecompraUpdateDTO):
-    return await update_notificacion(id, input)
+async def update(id: str, input: NotificacionRecompraUpdateDTO, payload = Depends(verify_token)):
+    return await update_notificacion(id, input, payload)
 
 
 @router.delete(
