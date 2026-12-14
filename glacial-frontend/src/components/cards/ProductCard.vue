@@ -67,3 +67,98 @@ function lowSeverity(product: Product): Severity {
   return isLow(product) ? 'danger' : 'success';
 }
 </script>
+
+<style scoped>
+.product-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.product-media {
+  position: relative;
+  height: 12rem;
+  overflow: hidden;
+  background: var(--frost-100);
+}
+
+.product-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.product-card:hover .product-media img {
+  transform: scale(1.05);
+}
+
+.product-flag {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+.product-size {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.product-photo-flag {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+}
+
+.product-info {
+  padding: 1rem;
+}
+
+.product-name {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--frost-800);
+}
+
+.product-sub {
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.product-prices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.price-label {
+  font-size: 0.7rem;
+  color: var(--frost-400);
+}
+
+.price-value {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ice-600);
+}
+
+.stock-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.product-action {
+  margin-top: 1rem;
+}
+
+.product-action :deep(.p-button) {
+  width: 100%;
+  justify-content: center;
+}
+</style>

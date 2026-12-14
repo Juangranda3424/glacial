@@ -106,3 +106,51 @@ onMounted(async () => {
   }
 });
 </script>
+
+<style scoped>
+.user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--frost-100);
+  flex-wrap: wrap;
+}
+
+.user-row:first-child {
+  border-top: 0;
+}
+
+.user-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-row-avatar {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+
+.user-row-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--frost-700);
+}
+
+.user-row-mail {
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.user-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+</style>

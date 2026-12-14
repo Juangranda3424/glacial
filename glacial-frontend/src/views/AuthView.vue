@@ -190,3 +190,232 @@ function switchMode() {
   message.value = '';
 }
 </script>
+
+<style scoped>
+.auth-page {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem;
+  background: linear-gradient(135deg, var(--frost-900) 0%, var(--ice-900) 55%, var(--ice-700) 100%);
+}
+
+.auth-grid {
+  display: grid;
+  width: 100%;
+  max-width: 72rem;
+  min-height: calc(100vh - 4rem);
+  margin: 0 auto;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.auth-hero {
+  display: none;
+  color: #fff;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 2rem;
+}
+
+.auth-brand-mark {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 1.3rem;
+}
+
+.auth-brand-title {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.auth-brand-sub {
+  font-size: 0.85rem;
+  color: var(--ice-100);
+}
+
+.auth-kicker {
+  margin-bottom: 1.1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ice-200);
+}
+
+.auth-hero-title {
+  max-width: 42rem;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.auth-hero-text {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  font-size: 1.05rem;
+  line-height: 1.8;
+  color: var(--ice-100);
+}
+
+.auth-features {
+  display: grid;
+  max-width: 34rem;
+  margin-top: 2.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.auth-feature {
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.85rem;
+  color: var(--ice-50);
+  backdrop-filter: blur(6px);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 30px 70px -24px rgba(2, 6, 23, 0.75);
+}
+
+.auth-mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.auth-mobile-mark {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--ice-100);
+  color: var(--ice-600);
+  font-size: 1.2rem;
+}
+
+.auth-card-head {
+  margin-bottom: 2rem;
+}
+
+.auth-eyebrow {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ice-600);
+}
+
+.auth-title {
+  margin-top: 0.5rem;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--frost-900);
+}
+
+.auth-copy {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--frost-500);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--frost-700);
+}
+
+.auth-switch {
+  width: 100%;
+  margin-top: 1.5rem;
+  border: 0;
+  background: none;
+  color: var(--ice-700);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.auth-switch:hover {
+  color: var(--ice-900);
+}
+
+.auth-actions :deep(.p-button) {
+  width: 100%;
+  justify-content: center;
+  padding: 0.8rem 1rem;
+}
+
+.inline-spinner {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--ice-300);
+  border-top-color: transparent;
+  border-radius: 999px;
+  animation: spin 0.8s linear infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                         */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 640px) {
+  .auth-grid {
+    padding: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .auth-grid {
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 4rem;
+  }
+
+  .auth-hero {
+    display: block;
+  }
+
+  .auth-mobile-brand {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .auth-hero-title {
+    font-size: 2.2rem;
+  }
+}
+</style>

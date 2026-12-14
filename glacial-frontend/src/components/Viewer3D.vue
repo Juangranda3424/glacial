@@ -272,3 +272,10 @@ watch(
   () => rebuildModel(),
 );
 </script>
+
+<style scoped>
+.viewer3d {
+  width: 100%;
+  height: 100%;
+}
+</style>

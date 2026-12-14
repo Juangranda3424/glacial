@@ -56,3 +56,49 @@ const reminderProductNames = computed(() => {
     .join(', ');
 });
 </script>
+
+<style scoped>
+.reminder-banner {
+  overflow: hidden;
+  border-left: 4px solid var(--amber-500);
+  background: linear-gradient(90deg, var(--amber-50), var(--cream-50));
+}
+
+.reminder-inner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.reminder-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--amber-100);
+  color: var(--amber-600);
+  font-size: 1.1rem;
+}
+
+.reminder-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.reminder-title {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.reminder-text {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--frost-500);
+}
+</style>

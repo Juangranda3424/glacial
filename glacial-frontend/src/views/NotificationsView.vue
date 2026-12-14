@@ -159,3 +159,124 @@ function markOne(item: NotificationItem) {
   void markNotificationRead(item.id);
 }
 </script>
+
+<style scoped>
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem;
+  border: 1px solid var(--frost-200);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.filter-bar > i {
+  margin-left: 0.4rem;
+  color: var(--frost-400);
+}
+
+.filter-bar .p-selectbutton {
+  border: 0;
+}
+
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.notif-card {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-left: 4px solid transparent;
+}
+
+.notif-card.is-unread {
+  border-left-color: var(--ice-500);
+  background: linear-gradient(90deg, rgba(240, 249, 255, 0.55), #fff 55%);
+}
+
+.notif-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  font-size: 1.15rem;
+}
+
+.notif-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.notif-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.notif-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.notif-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.notif-text {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--frost-500);
+}
+
+.notif-time {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.notif-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.link-action.p-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ice-700);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.link-action.p-button:hover {
+  background: none;
+  color: var(--ice-900);
+}
+
+.link-muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+</style>

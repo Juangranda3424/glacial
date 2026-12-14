@@ -164,3 +164,218 @@ watch(arMode, (value) => {
   if (value) modelReady.value = true;
 });
 </script>
+
+<style scoped>
+.viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--frost-200);
+  background: linear-gradient(90deg, var(--ice-50), var(--cream-50));
+}
+
+.viewer-head-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.viewer-head-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--ice-100);
+  color: var(--ice-600);
+  font-size: 1.15rem;
+}
+
+.viewer-title {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.viewer-subtitle {
+  font-size: 0.85rem;
+  color: var(--frost-500);
+}
+
+.viewer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.viewer-stage {
+  position: relative;
+  height: 400px;
+  background: linear-gradient(180deg, var(--ice-50), #fff);
+}
+
+.viewer-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--frost-500);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.viewer-hint {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.viewer-hint div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.viewer-sidebar {
+  padding: 1.25rem;
+  border-left: 1px solid var(--frost-200);
+  background: var(--frost-50);
+}
+
+.viewer-sidebar-block + .viewer-sidebar-block {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--frost-200);
+}
+
+.viewer-product-name {
+  margin-top: 0.5rem;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.viewer-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.viewer-line + .viewer-line {
+  margin-top: 0.5rem;
+}
+
+.viewer-line span:first-child {
+  color: var(--frost-500);
+}
+
+.viewer-line span:last-child {
+  font-weight: 500;
+  color: var(--frost-700);
+}
+
+.viewer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.viewer-actions :deep(.p-button) {
+  justify-content: center;
+}
+
+.ar-mode {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: linear-gradient(180deg, var(--frost-900), var(--frost-800));
+  color: #fff;
+}
+
+.ar-rings {
+  position: relative;
+}
+
+.ar-pulse {
+  position: absolute;
+  inset: -1rem;
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  animation: pulse-slow 2.4s ease-out infinite;
+}
+
+.ar-icon {
+  display: grid;
+  width: 5rem;
+  height: 5rem;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.2);
+  color: var(--ice-300);
+  font-size: 2.2rem;
+}
+
+.ar-text {
+  max-width: 18rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ice-100);
+}
+
+.ar-note {
+  font-size: 0.7rem;
+  color: rgba(125, 211, 252, 0.65);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                         */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 1024px) {
+  .viewer-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+
+  .viewer-stage {
+    height: 500px;
+  }
+}
+
+@media (max-width: 767px) {
+  .viewer-head {
+    padding: 0.85rem 1rem;
+  }
+
+  .viewer-sidebar {
+    border-left: 0;
+    border-top: 1px solid var(--frost-200);
+  }
+}
+</style>
+
+<style>
+.viewer-dialog.p-dialog .p-dialog-header {
+  padding: 0;
+}
+
+.viewer-dialog.p-dialog .p-dialog-content {
+  padding: 0;
+}
+</style>

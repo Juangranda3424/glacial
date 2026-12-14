@@ -484,3 +484,220 @@ function approveReplenishment(id: string) {
   updateReplenishmentStatus(id, 'enviada');
 }
 </script>
+
+<style scoped>
+.abc-window-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.abc-range {
+  margin-left: auto;
+  width: auto;
+}
+
+.abc-bar {
+  display: flex;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1rem;
+}
+
+.abc-segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.abc-segment.a {
+  background: linear-gradient(90deg, var(--ice-400), var(--ice-600));
+}
+
+.abc-segment.b {
+  background: linear-gradient(90deg, var(--amber-400), var(--amber-500));
+}
+
+.abc-segment.c {
+  background: linear-gradient(90deg, var(--frost-300), var(--frost-400));
+}
+
+.abc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.abc-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.abc-name {
+  width: 11rem;
+  flex-shrink: 0;
+}
+
+.abc-name p:first-child {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--frost-700);
+}
+
+.abc-name p:last-child {
+  font-size: 0.7rem;
+  color: var(--frost-400);
+}
+
+.abc-track-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.abc-track {
+  position: relative;
+  height: 1.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--frost-100);
+}
+
+.abc-fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  transition: width 0.7s ease;
+}
+
+.abc-fill.a {
+  background: linear-gradient(90deg, var(--ice-400), var(--ice-600));
+}
+
+.abc-fill.b {
+  background: linear-gradient(90deg, var(--amber-400), var(--amber-500));
+}
+
+.abc-fill.c {
+  background: linear-gradient(90deg, var(--frost-300), var(--frost-400));
+}
+
+.abc-track-labels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--frost-700);
+}
+
+.approval-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.approval-row {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--frost-100);
+}
+
+.approval-row:first-child {
+  border-top: 0;
+}
+
+.approval-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.approval-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.approval-id {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--frost-700);
+}
+
+.approval-meta {
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.approval-total {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ice-600);
+}
+
+.approval-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.info-card {
+  padding: 1.25rem;
+}
+
+.info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.info-row > i {
+  margin-top: 0.15rem;
+  color: var(--ice-600);
+  font-size: 1.1rem;
+}
+
+.info-title {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.info-text {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--frost-500);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                         */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 640px) {
+  .approval-grid {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+</style>

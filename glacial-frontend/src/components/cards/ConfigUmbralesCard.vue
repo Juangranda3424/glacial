@@ -90,3 +90,45 @@ function saveConfig() {
   window.setTimeout(() => (saved.value = false), 3000);
 }
 </script>
+
+<style scoped>
+.config-field + .config-field {
+  margin-top: 1.25rem;
+}
+
+.config-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--frost-600);
+}
+
+.config-hint {
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--frost-400);
+}
+
+.config-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.saved-note {
+  font-size: 0.85rem;
+  color: var(--emerald-600);
+  animation: fade-in 0.3s ease;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                         */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 767px) {
+  .config-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

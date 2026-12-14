@@ -110,3 +110,74 @@ function clientIcon(status: Client['status']) {
   return 'pi-check';
 }
 </script>
+
+<style scoped>
+.client-card {
+  padding: 1rem;
+}
+
+.client-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.client-main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.client-avatar {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--radius-md);
+  font-size: 1.1rem;
+}
+
+.client-name {
+  font-weight: 600;
+  color: var(--frost-800);
+}
+
+.client-sub {
+  font-size: 0.75rem;
+  color: var(--frost-400);
+}
+
+.client-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fea-block {
+  text-align: right;
+}
+
+.fea-label {
+  font-size: 0.7rem;
+  color: var(--frost-400);
+}
+
+.fea-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                         */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 640px) {
+  .client-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+</style>

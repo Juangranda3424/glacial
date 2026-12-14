@@ -131,3 +131,50 @@ function sendReminder(client: Client) {
   window.setTimeout(() => (sentMsg.value = ''), 4000);
 }
 </script>
+
+<style scoped>
+.client-group + .client-group {
+  margin-top: 1.5rem;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.group-title.danger {
+  color: var(--red-700);
+}
+
+.group-title.warning {
+  color: var(--amber-700);
+}
+
+.group-title.success {
+  color: var(--emerald-700);
+}
+
+.badge-count.p-button {
+  position: relative;
+}
+
+.badge-count .floating-count {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--amber-500);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+</style>
