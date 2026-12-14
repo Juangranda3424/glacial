@@ -1,151 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import IconField from 'primevue/iconfield';
-import InputIcon from 'primevue/inputicon';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
-import Tabs from 'primevue/tabs';
-import TabList from 'primevue/tablist';
-import Tab from 'primevue/tab';
-import TabPanels from 'primevue/tabpanels';
-import TabPanel from 'primevue/tabpanel';
-import Tag from 'primevue/tag';
-import Viewer3DModal from '@/components/Viewer3DModal.vue';
-import { app, confirmOrder, updateOrderItems } from '@/stores/app';
-import type { OrderDraft, Product } from '@/types';
-
-type ClienteTab = 'catalogo' | 'recordatorios' | 'historial';
-type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
-
-const activeTab = ref<ClienteTab>('catalogo');
-const search = ref('');
-const selected3D = ref<Product | null>(null);
-const confirmingOrder = ref<OrderDraft | null>(null);
-const adjustQty = ref<Record<string, number>>({});
-const confirmError = ref('');
-const confirmSuccess = ref('');
-
-const activeProducts = computed(() => app.products.filter((p) => p.isActive));
-const filteredProducts = computed(() => {
-  const term = search.value.toLowerCase();
-  return activeProducts.value.filter(
-    (p) => p.name.toLowerCase().includes(term) || p.flavor.toLowerCase().includes(term),
-  );
-});
-
-const myPendingOrders = computed(() => app.orders.filter((o) => o.status === 'pendiente'));
-const myConfirmedOrders = computed(() =>
-  app.orders.filter((o) => o.status === 'confirmado' || o.status === 'despachado'),
-);
-
-const reminderClient = computed(() => app.clients.find((c) => c.status === 'urgente'));
-const daysToStockOut = computed(() => {
-  if (!reminderClient.value) return 0;
-  return Math.ceil(
-    (new Date(reminderClient.value.estimatedStockOutDate).getTime() -
-      new Date('2026-11-13').getTime()) /
-      (1000 * 60 * 60 * 24),
-  );
-});
-
-const reminderProductNames = computed(() => {
-  if (!reminderClient.value) return '';
-  return reminderClient.value.suggestedProducts
-    .map((pid) => app.products.find((p) => p.id === pid)?.name)
-    .filter(Boolean)
-    .join(', ');
-});
-
-const confirmVisible = computed({
-  get: () => confirmingOrder.value !== null,
-  set: (value: boolean) => {
-    if (!value) confirmingOrder.value = null;
-  },
-});
-
-const confirmTotal = computed(() => {
-  const order = confirmingOrder.value;
-  if (!order) return 0;
-  return order.items.reduce(
-    (sum, item) => sum + (adjustQty.value[item.productId] ?? item.quantity) * item.price,
-    0,
-  );
-});
-
-function isLow(product: Product) {
-  return product.stock <= product.reorderPoint;
-}
-
-function lowSeverity(product: Product): Severity {
-  return isLow(product) ? 'danger' : 'success';
-}
-
-function orderSeverity(status: OrderDraft['status']): Severity {
-  if (status === 'confirmado') return 'success';
-  if (status === 'despachado') return 'info';
-  return 'secondary';
-}
-
-function openConfirm(order: OrderDraft) {
-  const initial: Record<string, number> = {};
-  order.items.forEach((item) => {
-    initial[item.productId] = item.quantity;
-  });
-  adjustQty.value = initial;
-  confirmingOrder.value = order;
-  confirmError.value = '';
-}
-
-function adjustConfirmQty(pid: string, delta: number) {
-  const product = app.products.find((p) => p.id === pid);
-  if (!product) return;
-  const current = adjustQty.value[pid] ?? 0;
-  adjustQty.value = {
-    ...adjustQty.value,
-    [pid]: Math.max(0, Math.min(product.stock, current + delta)),
-  };
-}
-
-function qtyForItem(productId: string, fallback: number) {
-  return adjustQty.value[productId] ?? fallback;
-}
-
-function executeConfirm() {
-  const order = confirmingOrder.value;
-  if (!order) return;
-  confirmError.value = '';
-
-  const items = order.items
-    .map((item) => ({
-      ...item,
-      quantity: adjustQty.value[item.productId] ?? item.quantity,
-    }))
-    .filter((item) => item.quantity > 0);
-
-  if (items.length === 0) {
-    confirmError.value = 'Selecciona al menos una unidad para confirmar el pedido.';
-    return;
-  }
-
-  updateOrderItems(order.id, items);
-  const result = confirmOrder(order.id);
-  if (!result.success) {
-    confirmError.value = result.error || 'No se pudo confirmar el pedido.';
-    return;
-  }
-
-  confirmSuccess.value = `Pedido #${order.id.slice(-4)} confirmado. El equipo lo revisará para su despacho.`;
-  confirmingOrder.value = null;
-  window.setTimeout(() => (confirmSuccess.value = ''), 5000);
-}
-
-function startReminderFlow() {
-  activeTab.value = 'recordatorios';
-}
-</script>
-
 <template>
   <div class="stack-6">
     <div class="tab-shell">
@@ -498,3 +350,151 @@ function startReminderFlow() {
     </Dialog>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Tabs from 'primevue/tabs';
+import TabList from 'primevue/tablist';
+import Tab from 'primevue/tab';
+import TabPanels from 'primevue/tabpanels';
+import TabPanel from 'primevue/tabpanel';
+import Tag from 'primevue/tag';
+import Viewer3DModal from '@/components/Viewer3DModal.vue';
+import { app, confirmOrder, updateOrderItems } from '@/stores/app';
+import type { OrderDraft, Product } from '@/types';
+
+type ClienteTab = 'catalogo' | 'recordatorios' | 'historial';
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+
+const activeTab = ref<ClienteTab>('catalogo');
+const search = ref('');
+const selected3D = ref<Product | null>(null);
+const confirmingOrder = ref<OrderDraft | null>(null);
+const adjustQty = ref<Record<string, number>>({});
+const confirmError = ref('');
+const confirmSuccess = ref('');
+
+const activeProducts = computed(() => app.products.filter((p) => p.isActive));
+const filteredProducts = computed(() => {
+  const term = search.value.toLowerCase();
+  return activeProducts.value.filter(
+    (p) => p.name.toLowerCase().includes(term) || p.flavor.toLowerCase().includes(term),
+  );
+});
+
+const myPendingOrders = computed(() => app.orders.filter((o) => o.status === 'pendiente'));
+const myConfirmedOrders = computed(() =>
+  app.orders.filter((o) => o.status === 'confirmado' || o.status === 'despachado'),
+);
+
+const reminderClient = computed(() => app.clients.find((c) => c.status === 'urgente'));
+const daysToStockOut = computed(() => {
+  if (!reminderClient.value) return 0;
+  return Math.ceil(
+    (new Date(reminderClient.value.estimatedStockOutDate).getTime() -
+      new Date('2026-11-13').getTime()) /
+      (1000 * 60 * 60 * 24),
+  );
+});
+
+const reminderProductNames = computed(() => {
+  if (!reminderClient.value) return '';
+  return reminderClient.value.suggestedProducts
+    .map((pid) => app.products.find((p) => p.id === pid)?.name)
+    .filter(Boolean)
+    .join(', ');
+});
+
+const confirmVisible = computed({
+  get: () => confirmingOrder.value !== null,
+  set: (value: boolean) => {
+    if (!value) confirmingOrder.value = null;
+  },
+});
+
+const confirmTotal = computed(() => {
+  const order = confirmingOrder.value;
+  if (!order) return 0;
+  return order.items.reduce(
+    (sum, item) => sum + (adjustQty.value[item.productId] ?? item.quantity) * item.price,
+    0,
+  );
+});
+
+function isLow(product: Product) {
+  return product.stock <= product.reorderPoint;
+}
+
+function lowSeverity(product: Product): Severity {
+  return isLow(product) ? 'danger' : 'success';
+}
+
+function orderSeverity(status: OrderDraft['status']): Severity {
+  if (status === 'confirmado') return 'success';
+  if (status === 'despachado') return 'info';
+  return 'secondary';
+}
+
+function openConfirm(order: OrderDraft) {
+  const initial: Record<string, number> = {};
+  order.items.forEach((item) => {
+    initial[item.productId] = item.quantity;
+  });
+  adjustQty.value = initial;
+  confirmingOrder.value = order;
+  confirmError.value = '';
+}
+
+function adjustConfirmQty(pid: string, delta: number) {
+  const product = app.products.find((p) => p.id === pid);
+  if (!product) return;
+  const current = adjustQty.value[pid] ?? 0;
+  adjustQty.value = {
+    ...adjustQty.value,
+    [pid]: Math.max(0, Math.min(product.stock, current + delta)),
+  };
+}
+
+function qtyForItem(productId: string, fallback: number) {
+  return adjustQty.value[productId] ?? fallback;
+}
+
+function executeConfirm() {
+  const order = confirmingOrder.value;
+  if (!order) return;
+  confirmError.value = '';
+
+  const items = order.items
+    .map((item) => ({
+      ...item,
+      quantity: adjustQty.value[item.productId] ?? item.quantity,
+    }))
+    .filter((item) => item.quantity > 0);
+
+  if (items.length === 0) {
+    confirmError.value = 'Selecciona al menos una unidad para confirmar el pedido.';
+    return;
+  }
+
+  updateOrderItems(order.id, items);
+  const result = confirmOrder(order.id);
+  if (!result.success) {
+    confirmError.value = result.error || 'No se pudo confirmar el pedido.';
+    return;
+  }
+
+  confirmSuccess.value = `Pedido #${order.id.slice(-4)} confirmado. El equipo lo revisará para su despacho.`;
+  confirmingOrder.value = null;
+  window.setTimeout(() => (confirmSuccess.value = ''), 5000);
+}
+
+function startReminderFlow() {
+  activeTab.value = 'recordatorios';
+}
+</script>

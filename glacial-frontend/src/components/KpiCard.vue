@@ -1,13 +1,3 @@
-<script setup lang="ts">
-defineProps<{
-  icon: string;
-  label: string;
-  value: string | number;
-  sublabel?: string;
-  tone: 'ice' | 'red' | 'amber' | 'emerald' | 'frost';
-}>();
-</script>
-
 <template>
   <div class="card card-hover kpi-card">
     <div class="kpi-row">
@@ -22,3 +12,13 @@ defineProps<{
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{
+  icon: string;
+  label: string;
+  value: string | number;
+  sublabel?: string;
+  tone: 'ice' | 'red' | 'amber' | 'emerald' | 'frost';
+}>();
+</script>

@@ -1,179 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
-import Button from 'primevue/button';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import InputNumber from 'primevue/inputnumber';
-import Select from 'primevue/select';
-import Tabs from 'primevue/tabs';
-import TabList from 'primevue/tablist';
-import Tab from 'primevue/tab';
-import TabPanels from 'primevue/tabpanels';
-import TabPanel from 'primevue/tabpanel';
-import Tag from 'primevue/tag';
-import ToggleSwitch from 'primevue/toggleswitch';
-import {
-  app,
-  pendingReplenishments,
-  updateConfig,
-  updateOrderStatus,
-  updateReplenishmentStatus,
-} from '@/stores/app';
-import type { AuditLogEntry, OrderStatus, ReplenishmentStatus } from '@/types';
-
-type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
-
-const activeTab = ref('dashboard');
-const dateRange = ref('30');
-const saved = ref(false);
-const configForm = ref({ ...app.config });
-
-const dateOptions = [
-  { label: 'Últimos 7 días', value: '7' },
-  { label: 'Últimos 30 días', value: '30' },
-  { label: 'Últimos 90 días', value: '90' },
-];
-
-const demoUsers = ref([
-  {
-    id: 'u1',
-    name: 'Marta Rivas',
-    email: 'gerente@helados.test',
-    role: 'Gerente',
-    initial: 'M',
-    tone: 'tone-ice',
-    severity: 'info' as Severity,
-    active: true,
-    locked: true,
-  },
-  {
-    id: 'u2',
-    name: 'Carlos Bodega',
-    email: 'bodeguero@helados.test',
-    role: 'Bodeguero',
-    initial: 'C',
-    tone: 'tone-amber',
-    severity: 'warn' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u3',
-    name: 'Ana Torres',
-    email: 'vendedor@helados.test',
-    role: 'Vendedor',
-    initial: 'A',
-    tone: 'tone-emerald',
-    severity: 'success' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u4',
-    name: 'Pedro León',
-    email: 'cliente@helados.test',
-    role: 'Cliente',
-    initial: 'P',
-    tone: 'tone-frost',
-    severity: 'secondary' as Severity,
-    active: true,
-    locked: false,
-  },
-]);
-
-const classA = computed(() => app.products.filter((p) => p.abcClass === 'A'));
-const classB = computed(() => app.products.filter((p) => p.abcClass === 'B'));
-const classC = computed(() => app.products.filter((p) => p.abcClass === 'C'));
-const totalSold = computed(() => app.products.reduce((sum, p) => sum + p.soldCount, 0));
-const pendingOrders = computed(() => app.orders.filter((o) => o.status === 'pendiente'));
-
-const preventiveOrders = computed(() => app.orders.filter((o) => o.createdBy !== 'Sistema'));
-const confirmedPreventive = computed(() =>
-  app.orders.filter((o) => o.status === 'confirmado' || o.status === 'despachado'),
-);
-const effectiveness = computed(() =>
-  preventiveOrders.value.length > 0
-    ? Math.round((confirmedPreventive.value.length / preventiveOrders.value.length) * 100)
-    : 100,
-);
-const stockBreaks = computed(() => app.products.filter((p) => p.stock === 0).length);
-const periodSales = computed(() =>
-  app.products.reduce((sum, p) => sum + p.soldCount * p.price, 0),
-);
-const maxSold = computed(() => Math.max(...app.products.map((p) => p.soldCount), 1));
-const sortedByRotation = computed(() =>
-  [...app.products].sort((a, b) => b.soldCount - a.soldCount),
-);
-
-function pct(count: number) {
-  return `${(count / Math.max(1, app.products.length)) * 100}%`;
-}
-
-function barWidth(soldCount: number) {
-  return `${(soldCount / maxSold.value) * 100}%`;
-}
-
-function orderSeverity(status: OrderStatus): Severity {
-  if (status === 'pendiente') return 'warn';
-  if (status === 'aprobado' || status === 'confirmado') return 'success';
-  if (status === 'rechazado') return 'danger';
-  if (status === 'despachado' || status === 'en_transito') return 'info';
-  return 'secondary';
-}
-
-function orderLabel(status: OrderStatus) {
-  return status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ');
-}
-
-function orderIcon(status: OrderStatus) {
-  if (status === 'pendiente' || status === 'borrador') return 'pi-clock';
-  if (status === 'aprobado' || status === 'confirmado') return 'pi-check';
-  if (status === 'rechazado') return 'pi-times';
-  if (status === 'despachado' || status === 'en_transito') return 'pi-truck';
-  return 'pi-file';
-}
-
-function replenishmentSeverity(status: ReplenishmentStatus): Severity {
-  if (status === 'pendiente_aprobacion') return 'warn';
-  if (status === 'enviada') return 'info';
-  if (status === 'en_transito') return 'info';
-  return 'success';
-}
-
-function replenishmentLabel(status: ReplenishmentStatus) {
-  if (status === 'pendiente_aprobacion') return 'Pendiente';
-  if (status === 'enviada') return 'Enviada';
-  if (status === 'en_transito') return 'En tránsito';
-  return 'Recibida';
-}
-
-function formatDate(timestamp: string) {
-  return new Date(timestamp).toLocaleString('es');
-}
-
-function approveOrder(id: string) {
-  updateOrderStatus(id, 'aprobado');
-}
-
-function rejectOrder(id: string) {
-  updateOrderStatus(id, 'rechazado');
-}
-
-function approveReplenishment(id: string) {
-  updateReplenishmentStatus(id, 'enviada');
-}
-
-function saveConfig() {
-  updateConfig(configForm.value);
-  saved.value = true;
-  window.setTimeout(() => (saved.value = false), 3000);
-}
-
-function auditAction(log: AuditLogEntry) {
-  return log.action;
-}
-</script>
-
 <template>
   <div class="stack-6">
     <div>
@@ -720,3 +544,179 @@ function auditAction(log: AuditLogEntry) {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import Button from 'primevue/button';
+import DataTable from 'primevue/datatable';
+import Column from 'primevue/column';
+import InputNumber from 'primevue/inputnumber';
+import Select from 'primevue/select';
+import Tabs from 'primevue/tabs';
+import TabList from 'primevue/tablist';
+import Tab from 'primevue/tab';
+import TabPanels from 'primevue/tabpanels';
+import TabPanel from 'primevue/tabpanel';
+import Tag from 'primevue/tag';
+import ToggleSwitch from 'primevue/toggleswitch';
+import {
+  app,
+  pendingReplenishments,
+  updateConfig,
+  updateOrderStatus,
+  updateReplenishmentStatus,
+} from '@/stores/app';
+import type { AuditLogEntry, OrderStatus, ReplenishmentStatus } from '@/types';
+
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+
+const activeTab = ref('dashboard');
+const dateRange = ref('30');
+const saved = ref(false);
+const configForm = ref({ ...app.config });
+
+const dateOptions = [
+  { label: 'Últimos 7 días', value: '7' },
+  { label: 'Últimos 30 días', value: '30' },
+  { label: 'Últimos 90 días', value: '90' },
+];
+
+const demoUsers = ref([
+  {
+    id: 'u1',
+    name: 'Marta Rivas',
+    email: 'gerente@helados.test',
+    role: 'Gerente',
+    initial: 'M',
+    tone: 'tone-ice',
+    severity: 'info' as Severity,
+    active: true,
+    locked: true,
+  },
+  {
+    id: 'u2',
+    name: 'Carlos Bodega',
+    email: 'bodeguero@helados.test',
+    role: 'Bodeguero',
+    initial: 'C',
+    tone: 'tone-amber',
+    severity: 'warn' as Severity,
+    active: true,
+    locked: false,
+  },
+  {
+    id: 'u3',
+    name: 'Ana Torres',
+    email: 'vendedor@helados.test',
+    role: 'Vendedor',
+    initial: 'A',
+    tone: 'tone-emerald',
+    severity: 'success' as Severity,
+    active: true,
+    locked: false,
+  },
+  {
+    id: 'u4',
+    name: 'Pedro León',
+    email: 'cliente@helados.test',
+    role: 'Cliente',
+    initial: 'P',
+    tone: 'tone-frost',
+    severity: 'secondary' as Severity,
+    active: true,
+    locked: false,
+  },
+]);
+
+const classA = computed(() => app.products.filter((p) => p.abcClass === 'A'));
+const classB = computed(() => app.products.filter((p) => p.abcClass === 'B'));
+const classC = computed(() => app.products.filter((p) => p.abcClass === 'C'));
+const totalSold = computed(() => app.products.reduce((sum, p) => sum + p.soldCount, 0));
+const pendingOrders = computed(() => app.orders.filter((o) => o.status === 'pendiente'));
+
+const preventiveOrders = computed(() => app.orders.filter((o) => o.createdBy !== 'Sistema'));
+const confirmedPreventive = computed(() =>
+  app.orders.filter((o) => o.status === 'confirmado' || o.status === 'despachado'),
+);
+const effectiveness = computed(() =>
+  preventiveOrders.value.length > 0
+    ? Math.round((confirmedPreventive.value.length / preventiveOrders.value.length) * 100)
+    : 100,
+);
+const stockBreaks = computed(() => app.products.filter((p) => p.stock === 0).length);
+const periodSales = computed(() =>
+  app.products.reduce((sum, p) => sum + p.soldCount * p.price, 0),
+);
+const maxSold = computed(() => Math.max(...app.products.map((p) => p.soldCount), 1));
+const sortedByRotation = computed(() =>
+  [...app.products].sort((a, b) => b.soldCount - a.soldCount),
+);
+
+function pct(count: number) {
+  return `${(count / Math.max(1, app.products.length)) * 100}%`;
+}
+
+function barWidth(soldCount: number) {
+  return `${(soldCount / maxSold.value) * 100}%`;
+}
+
+function orderSeverity(status: OrderStatus): Severity {
+  if (status === 'pendiente') return 'warn';
+  if (status === 'aprobado' || status === 'confirmado') return 'success';
+  if (status === 'rechazado') return 'danger';
+  if (status === 'despachado' || status === 'en_transito') return 'info';
+  return 'secondary';
+}
+
+function orderLabel(status: OrderStatus) {
+  return status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ');
+}
+
+function orderIcon(status: OrderStatus) {
+  if (status === 'pendiente' || status === 'borrador') return 'pi-clock';
+  if (status === 'aprobado' || status === 'confirmado') return 'pi-check';
+  if (status === 'rechazado') return 'pi-times';
+  if (status === 'despachado' || status === 'en_transito') return 'pi-truck';
+  return 'pi-file';
+}
+
+function replenishmentSeverity(status: ReplenishmentStatus): Severity {
+  if (status === 'pendiente_aprobacion') return 'warn';
+  if (status === 'enviada') return 'info';
+  if (status === 'en_transito') return 'info';
+  return 'success';
+}
+
+function replenishmentLabel(status: ReplenishmentStatus) {
+  if (status === 'pendiente_aprobacion') return 'Pendiente';
+  if (status === 'enviada') return 'Enviada';
+  if (status === 'en_transito') return 'En tránsito';
+  return 'Recibida';
+}
+
+function formatDate(timestamp: string) {
+  return new Date(timestamp).toLocaleString('es');
+}
+
+function approveOrder(id: string) {
+  updateOrderStatus(id, 'aprobado');
+}
+
+function rejectOrder(id: string) {
+  updateOrderStatus(id, 'rechazado');
+}
+
+function approveReplenishment(id: string) {
+  updateReplenishmentStatus(id, 'enviada');
+}
+
+function saveConfig() {
+  updateConfig(configForm.value);
+  saved.value = true;
+  window.setTimeout(() => (saved.value = false), 3000);
+}
+
+function auditAction(log: AuditLogEntry) {
+  return log.action;
+}
+</script>

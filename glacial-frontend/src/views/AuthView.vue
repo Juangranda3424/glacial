@@ -1,90 +1,3 @@
-<script setup lang="ts">
-import { ref } from 'vue';
-import Button from 'primevue/button';
-import InputText from 'primevue/inputtext';
-import Password from 'primevue/password';
-import IconField from 'primevue/iconfield';
-import InputIcon from 'primevue/inputicon';
-import Message from 'primevue/message';
-import { signIn, signUp } from '@/stores/app';
-import { ROLE_LABELS } from '@/types';
-import type { Role } from '@/types';
-
-interface QuickAccess {
-  role: Role;
-  name: string;
-  email: string;
-  label: string;
-  tone: 'ice' | 'emerald' | 'amber' | 'frost';
-}
-
-const QUICK_ACCESS: QuickAccess[] = [
-  { role: 'gerente', name: 'Marta Rivas', email: 'gerente@helados.test', label: ROLE_LABELS.gerente, tone: 'ice' },
-  { role: 'bodeguero', name: 'Carlos Bodega', email: 'bodeguero@helados.test', label: ROLE_LABELS.bodeguero, tone: 'emerald' },
-  { role: 'vendedor', name: 'Ana Torres', email: 'vendedor@helados.test', label: ROLE_LABELS.vendedor, tone: 'amber' },
-  { role: 'cliente', name: 'Pedro León', email: 'cliente@helados.test', label: ROLE_LABELS.cliente, tone: 'frost' },
-];
-
-const FEATURES = ['Inventario vivo', 'Alertas preventivas', 'Catálogo 3D / RA'];
-const DEMO_PASSWORD = 'Helados2026!';
-const DEMO_MAP = new Map(QUICK_ACCESS.map((q) => [q.email, q]));
-
-const mode = ref<'login' | 'signup'>('login');
-const fullName = ref('');
-const email = ref('');
-const identification = ref('');
-const password = ref('');
-const error = ref('');
-const message = ref('');
-const loading = ref(false);
-
-async function handleSubmit() {
-  error.value = '';
-  message.value = '';
-
-  if (mode.value === 'signup' && identification.value.trim().length < 5) {
-    error.value = 'La identificación debe tener al menos 5 caracteres.';
-    return;
-  }
-  if (password.value.length < 8) {
-    error.value = 'La contraseña debe tener al menos 8 caracteres.';
-    return;
-  }
-
-  loading.value = true;
-  const result =
-    mode.value === 'login'
-      ? await signIn(email.value, password.value)
-      : await signUp(fullName.value, email.value, password.value, identification.value);
-  loading.value = false;
-
-  if (result.error) error.value = result.error;
-  if (result.message) message.value = result.message;
-}
-
-async function quickAccess(roleEmail: string) {
-  const demo = DEMO_MAP.get(roleEmail);
-  if (!demo) return;
-  error.value = '';
-  message.value = 'Ingresando con el usuario demo...';
-  loading.value = true;
-
-  const result = await signIn(roleEmail, DEMO_PASSWORD);
-
-  loading.value = false;
-  message.value = '';
-  if (result.error) {
-    error.value = `No se pudo ingresar como ${demo.label}. El usuario demo (${roleEmail}) debe existir en la base de datos con la contraseña ${DEMO_PASSWORD}.`;
-  }
-}
-
-function switchMode() {
-  mode.value = mode.value === 'login' ? 'signup' : 'login';
-  error.value = '';
-  message.value = '';
-}
-</script>
-
 <template>
   <main class="auth-page">
     <div class="auth-grid">
@@ -248,3 +161,90 @@ function switchMode() {
     </div>
   </main>
 </template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+import Button from 'primevue/button';
+import InputText from 'primevue/inputtext';
+import Password from 'primevue/password';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+import Message from 'primevue/message';
+import { signIn, signUp } from '@/stores/app';
+import { ROLE_LABELS } from '@/types';
+import type { Role } from '@/types';
+
+interface QuickAccess {
+  role: Role;
+  name: string;
+  email: string;
+  label: string;
+  tone: 'ice' | 'emerald' | 'amber' | 'frost';
+}
+
+const QUICK_ACCESS: QuickAccess[] = [
+  { role: 'gerente', name: 'Marta Rivas', email: 'gerente@helados.test', label: ROLE_LABELS.gerente, tone: 'ice' },
+  { role: 'bodeguero', name: 'Carlos Bodega', email: 'bodeguero@helados.test', label: ROLE_LABELS.bodeguero, tone: 'emerald' },
+  { role: 'vendedor', name: 'Ana Torres', email: 'vendedor@helados.test', label: ROLE_LABELS.vendedor, tone: 'amber' },
+  { role: 'cliente', name: 'Pedro León', email: 'cliente@helados.test', label: ROLE_LABELS.cliente, tone: 'frost' },
+];
+
+const FEATURES = ['Inventario vivo', 'Alertas preventivas', 'Catálogo 3D / RA'];
+const DEMO_PASSWORD = 'Helados2026!';
+const DEMO_MAP = new Map(QUICK_ACCESS.map((q) => [q.email, q]));
+
+const mode = ref<'login' | 'signup'>('login');
+const fullName = ref('');
+const email = ref('');
+const identification = ref('');
+const password = ref('');
+const error = ref('');
+const message = ref('');
+const loading = ref(false);
+
+async function handleSubmit() {
+  error.value = '';
+  message.value = '';
+
+  if (mode.value === 'signup' && identification.value.trim().length < 5) {
+    error.value = 'La identificación debe tener al menos 5 caracteres.';
+    return;
+  }
+  if (password.value.length < 8) {
+    error.value = 'La contraseña debe tener al menos 8 caracteres.';
+    return;
+  }
+
+  loading.value = true;
+  const result =
+    mode.value === 'login'
+      ? await signIn(email.value, password.value)
+      : await signUp(fullName.value, email.value, password.value, identification.value);
+  loading.value = false;
+
+  if (result.error) error.value = result.error;
+  if (result.message) message.value = result.message;
+}
+
+async function quickAccess(roleEmail: string) {
+  const demo = DEMO_MAP.get(roleEmail);
+  if (!demo) return;
+  error.value = '';
+  message.value = 'Ingresando con el usuario demo...';
+  loading.value = true;
+
+  const result = await signIn(roleEmail, DEMO_PASSWORD);
+
+  loading.value = false;
+  message.value = '';
+  if (result.error) {
+    error.value = `No se pudo ingresar como ${demo.label}. El usuario demo (${roleEmail}) debe existir en la base de datos con la contraseña ${DEMO_PASSWORD}.`;
+  }
+}
+
+function switchMode() {
+  mode.value = mode.value === 'login' ? 'signup' : 'login';
+  error.value = '';
+  message.value = '';
+}
+</script>

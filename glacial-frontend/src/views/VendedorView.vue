@@ -1,144 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
-import Button from 'primevue/button';
-import Dialog from 'primevue/dialog';
-import Tag from 'primevue/tag';
-import KpiCard from '@/components/KpiCard.vue';
-import { app, addOrder, pushNotification } from '@/stores/app';
-import type { Client, OrderStatus, Product } from '@/types';
-
-type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
-
-const selectedClient = ref<Client | null>(null);
-const draftBuilderItems = ref<Record<string, number>>({});
-const showOrders = ref(false);
-const sentMsg = ref('');
-
-const urgentClients = computed(() => app.clients.filter((c) => c.status === 'urgente'));
-const upcomingClients = computed(() => app.clients.filter((c) => c.status === 'proximo'));
-const normalClients = computed(() => app.clients.filter((c) => c.status === 'normal'));
-const activeProducts = computed(() => app.products.filter((p) => p.isActive && p.stock > 0));
-
-const builderVisible = computed({
-  get: () => selectedClient.value !== null,
-  set: (value: boolean) => {
-    if (!value) selectedClient.value = null;
-  },
-});
-
-function openBuilder(client: Client) {
-  selectedClient.value = client;
-  const initial: Record<string, number> = {};
-  client.suggestedProducts.forEach((pid) => {
-    const product = app.products.find((p) => p.id === pid);
-    if (product && product.stock > 0) initial[pid] = 10;
-  });
-  draftBuilderItems.value = initial;
-}
-
-function adjustQty(pid: string, delta: number) {
-  const product = app.products.find((p) => p.id === pid);
-  if (!product) return;
-  const current = draftBuilderItems.value[pid] ?? 0;
-  draftBuilderItems.value = {
-    ...draftBuilderItems.value,
-    [pid]: Math.max(0, Math.min(product.stock, current + delta)),
-  };
-}
-
-function qtyFor(product: Product) {
-  return draftBuilderItems.value[product.id] ?? 0;
-}
-
-function sendDraft() {
-  const client = selectedClient.value;
-  if (!client) return;
-
-  const items = Object.entries(draftBuilderItems.value)
-    .filter(([, qty]) => qty > 0)
-    .map(([pid, qty]) => {
-      const product = app.products.find((pr) => pr.id === pid);
-      return {
-        productId: pid,
-        productName: product?.name ?? '',
-        quantity: qty,
-        price: product?.price ?? 0,
-      };
-    });
-
-  if (items.length === 0) return;
-
-  addOrder(items, client.id, client.name);
-  sentMsg.value = `Borrador enviado a ${client.name}. Recibirá un recordatorio de confirmación.`;
-  selectedClient.value = null;
-  draftBuilderItems.value = {};
-  window.setTimeout(() => (sentMsg.value = ''), 5000);
-}
-
-function sendReminder(client: Client) {
-  void pushNotification({
-    title: 'Recordatorio de recompra',
-    message: 'Estimamos que tu stock se agota pronto. Confirma tu pedido sugerido.',
-    category: 'recompra',
-    priority: client.status === 'urgente' ? 'alta' : 'media',
-  });
-  sentMsg.value = `Recordatorio preventivo enviado a ${client.name}.`;
-  window.setTimeout(() => (sentMsg.value = ''), 4000);
-}
-
-function daysToStockOut(client: Client) {
-  return Math.ceil(
-    (new Date(client.estimatedStockOutDate).getTime() - new Date('2026-11-13').getTime()) /
-      (1000 * 60 * 60 * 24),
-  );
-}
-
-function clientTone(status: Client['status']) {
-  if (status === 'urgente') return 'tone-red';
-  if (status === 'proximo') return 'tone-amber';
-  return 'tone-emerald';
-}
-
-function clientSeverity(status: Client['status']): Severity {
-  if (status === 'urgente') return 'danger';
-  if (status === 'proximo') return 'warn';
-  return 'success';
-}
-
-function clientLabel(status: Client['status']) {
-  if (status === 'urgente') return 'Urgente';
-  if (status === 'proximo') return 'Próximo';
-  return 'Normal';
-}
-
-function clientIcon(status: Client['status']) {
-  if (status === 'urgente') return 'pi-exclamation-triangle';
-  if (status === 'proximo') return 'pi-clock';
-  return 'pi-check';
-}
-
-function orderSeverity(status: OrderStatus): Severity {
-  if (status === 'pendiente') return 'warn';
-  if (status === 'confirmado') return 'success';
-  if (status === 'despachado' || status === 'en_transito') return 'info';
-  if (status === 'rechazado') return 'danger';
-  if (status === 'aprobado') return 'success';
-  return 'secondary';
-}
-
-function orderIcon(status: OrderStatus) {
-  if (status === 'pendiente' || status === 'borrador') return 'pi-clock';
-  if (status === 'confirmado' || status === 'aprobado') return 'pi-check';
-  if (status === 'despachado' || status === 'en_transito') return 'pi-truck';
-  if (status === 'rechazado') return 'pi-times';
-  return 'pi-file';
-}
-
-function orderLabel(status: OrderStatus) {
-  return status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ');
-}
-</script>
-
 <template>
   <div class="stack-6">
     <div v-if="sentMsg" class="success-banner animate-slide-up">
@@ -436,3 +295,144 @@ function orderLabel(status: OrderStatus) {
     </Dialog>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import Tag from 'primevue/tag';
+import KpiCard from '@/components/KpiCard.vue';
+import { app, addOrder, pushNotification } from '@/stores/app';
+import type { Client, OrderStatus, Product } from '@/types';
+
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+
+const selectedClient = ref<Client | null>(null);
+const draftBuilderItems = ref<Record<string, number>>({});
+const showOrders = ref(false);
+const sentMsg = ref('');
+
+const urgentClients = computed(() => app.clients.filter((c) => c.status === 'urgente'));
+const upcomingClients = computed(() => app.clients.filter((c) => c.status === 'proximo'));
+const normalClients = computed(() => app.clients.filter((c) => c.status === 'normal'));
+const activeProducts = computed(() => app.products.filter((p) => p.isActive && p.stock > 0));
+
+const builderVisible = computed({
+  get: () => selectedClient.value !== null,
+  set: (value: boolean) => {
+    if (!value) selectedClient.value = null;
+  },
+});
+
+function openBuilder(client: Client) {
+  selectedClient.value = client;
+  const initial: Record<string, number> = {};
+  client.suggestedProducts.forEach((pid) => {
+    const product = app.products.find((p) => p.id === pid);
+    if (product && product.stock > 0) initial[pid] = 10;
+  });
+  draftBuilderItems.value = initial;
+}
+
+function adjustQty(pid: string, delta: number) {
+  const product = app.products.find((p) => p.id === pid);
+  if (!product) return;
+  const current = draftBuilderItems.value[pid] ?? 0;
+  draftBuilderItems.value = {
+    ...draftBuilderItems.value,
+    [pid]: Math.max(0, Math.min(product.stock, current + delta)),
+  };
+}
+
+function qtyFor(product: Product) {
+  return draftBuilderItems.value[product.id] ?? 0;
+}
+
+function sendDraft() {
+  const client = selectedClient.value;
+  if (!client) return;
+
+  const items = Object.entries(draftBuilderItems.value)
+    .filter(([, qty]) => qty > 0)
+    .map(([pid, qty]) => {
+      const product = app.products.find((pr) => pr.id === pid);
+      return {
+        productId: pid,
+        productName: product?.name ?? '',
+        quantity: qty,
+        price: product?.price ?? 0,
+      };
+    });
+
+  if (items.length === 0) return;
+
+  addOrder(items, client.id, client.name);
+  sentMsg.value = `Borrador enviado a ${client.name}. Recibirá un recordatorio de confirmación.`;
+  selectedClient.value = null;
+  draftBuilderItems.value = {};
+  window.setTimeout(() => (sentMsg.value = ''), 5000);
+}
+
+function sendReminder(client: Client) {
+  void pushNotification({
+    title: 'Recordatorio de recompra',
+    message: 'Estimamos que tu stock se agota pronto. Confirma tu pedido sugerido.',
+    category: 'recompra',
+    priority: client.status === 'urgente' ? 'alta' : 'media',
+  });
+  sentMsg.value = `Recordatorio preventivo enviado a ${client.name}.`;
+  window.setTimeout(() => (sentMsg.value = ''), 4000);
+}
+
+function daysToStockOut(client: Client) {
+  return Math.ceil(
+    (new Date(client.estimatedStockOutDate).getTime() - new Date('2026-11-13').getTime()) /
+      (1000 * 60 * 60 * 24),
+  );
+}
+
+function clientTone(status: Client['status']) {
+  if (status === 'urgente') return 'tone-red';
+  if (status === 'proximo') return 'tone-amber';
+  return 'tone-emerald';
+}
+
+function clientSeverity(status: Client['status']): Severity {
+  if (status === 'urgente') return 'danger';
+  if (status === 'proximo') return 'warn';
+  return 'success';
+}
+
+function clientLabel(status: Client['status']) {
+  if (status === 'urgente') return 'Urgente';
+  if (status === 'proximo') return 'Próximo';
+  return 'Normal';
+}
+
+function clientIcon(status: Client['status']) {
+  if (status === 'urgente') return 'pi-exclamation-triangle';
+  if (status === 'proximo') return 'pi-clock';
+  return 'pi-check';
+}
+
+function orderSeverity(status: OrderStatus): Severity {
+  if (status === 'pendiente') return 'warn';
+  if (status === 'confirmado') return 'success';
+  if (status === 'despachado' || status === 'en_transito') return 'info';
+  if (status === 'rechazado') return 'danger';
+  if (status === 'aprobado') return 'success';
+  return 'secondary';
+}
+
+function orderIcon(status: OrderStatus) {
+  if (status === 'pendiente' || status === 'borrador') return 'pi-clock';
+  if (status === 'confirmado' || status === 'aprobado') return 'pi-check';
+  if (status === 'despachado' || status === 'en_transito') return 'pi-truck';
+  if (status === 'rechazado') return 'pi-times';
+  return 'pi-file';
+}
+
+function orderLabel(status: OrderStatus) {
+  return status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ');
+}
+</script>

@@ -1,3 +1,7 @@
+<template>
+  <div ref="container" class="viewer3d"></div>
+</template>
+
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as THREE from 'three';
@@ -268,7 +272,3 @@ watch(
   () => rebuildModel(),
 );
 </script>
-
-<template>
-  <div ref="container" class="viewer3d"></div>
-</template>

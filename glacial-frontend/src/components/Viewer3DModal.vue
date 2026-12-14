@@ -1,59 +1,3 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
-import Button from 'primevue/button';
-import ProgressSpinner from 'primevue/progressspinner';
-import Viewer3D from './Viewer3D.vue';
-import type { Product } from '@/types';
-
-const props = withDefaults(
-  defineProps<{
-    product: Product;
-    showAddToCart?: boolean;
-  }>(),
-  { showAddToCart: false },
-);
-
-const emit = defineEmits<{
-  close: [];
-  addToCart: [productId: string];
-}>();
-
-const visible = ref(true);
-const arMode = ref(false);
-const modelReady = ref(false);
-
-const shape = computed<'tub' | 'cone' | 'bar'>(() => {
-  if (props.product.category === 'Conos') return 'cone';
-  if (props.product.category === 'Litros' || props.product.category === 'Vasos') return 'tub';
-  return 'bar';
-});
-
-function onVisibleChange(value: boolean) {
-  visible.value = value;
-  if (!value) emit('close');
-}
-
-function close() {
-  visible.value = false;
-  emit('close');
-}
-
-function toggleAr() {
-  arMode.value = !arMode.value;
-  if (!arMode.value) modelReady.value = false;
-}
-
-function addToCart() {
-  emit('addToCart', props.product.id);
-  close();
-}
-
-watch(arMode, (value) => {
-  if (value) modelReady.value = true;
-});
-</script>
-
 <template>
   <Dialog
     :visible="visible"
@@ -164,3 +108,59 @@ watch(arMode, (value) => {
     </div>
   </Dialog>
 </template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import Dialog from 'primevue/dialog';
+import Button from 'primevue/button';
+import ProgressSpinner from 'primevue/progressspinner';
+import Viewer3D from './Viewer3D.vue';
+import type { Product } from '@/types';
+
+const props = withDefaults(
+  defineProps<{
+    product: Product;
+    showAddToCart?: boolean;
+  }>(),
+  { showAddToCart: false },
+);
+
+const emit = defineEmits<{
+  close: [];
+  addToCart: [productId: string];
+}>();
+
+const visible = ref(true);
+const arMode = ref(false);
+const modelReady = ref(false);
+
+const shape = computed<'tub' | 'cone' | 'bar'>(() => {
+  if (props.product.category === 'Conos') return 'cone';
+  if (props.product.category === 'Litros' || props.product.category === 'Vasos') return 'tub';
+  return 'bar';
+});
+
+function onVisibleChange(value: boolean) {
+  visible.value = value;
+  if (!value) emit('close');
+}
+
+function close() {
+  visible.value = false;
+  emit('close');
+}
+
+function toggleAr() {
+  arMode.value = !arMode.value;
+  if (!arMode.value) modelReady.value = false;
+}
+
+function addToCart() {
+  emit('addToCart', props.product.id);
+  close();
+}
+
+watch(arMode, (value) => {
+  if (value) modelReady.value = true;
+});
+</script>

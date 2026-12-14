@@ -1,360 +1,3 @@
-<script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
-import Button from 'primevue/button';
-import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import Dialog from 'primevue/dialog';
-import IconField from 'primevue/iconfield';
-import InputIcon from 'primevue/inputicon';
-import InputNumber from 'primevue/inputnumber';
-import InputText from 'primevue/inputtext';
-import Message from 'primevue/message';
-import Select from 'primevue/select';
-import Tag from 'primevue/tag';
-import ToggleSwitch from 'primevue/toggleswitch';
-import KpiCard from '@/components/KpiCard.vue';
-import {
-  addMovement,
-  addSupplier,
-  app,
-  createReplenishment,
-  criticalProducts,
-  deleteSupplier,
-  dispatchOrder,
-  getStockStatus,
-  totalStock,
-  toggleProductActive,
-  updateProduct,
-  updateReplenishmentStatus,
-  updateSupplier,
-} from '@/stores/app';
-import type {
-  ABCClass,
-  KardexMovement,
-  MovementType,
-  Product,
-  ReplenishmentStatus,
-  Supplier,
-} from '@/types';
-
-type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
-
-const movementTypes: MovementType[] = ['entrada', 'salida', 'ajuste'];
-const categoryOptions = [
-  { label: 'Todas', value: 'all' },
-  { label: 'Paletas', value: 'Paletas' },
-  { label: 'Vasos', value: 'Vasos' },
-  { label: 'Litros', value: 'Litros' },
-  { label: 'Conos', value: 'Conos' },
-  { label: 'Especiales', value: 'Especiales' },
-];
-
-const search = ref('');
-const categoryFilter = ref('all');
-
-const showForm = ref(false);
-const showReplenish = ref(false);
-const showSuppliers = ref(false);
-const showSupplierForm = ref(false);
-const showReorder = ref(false);
-
-const movementError = ref('');
-const replenishError = ref('');
-const replenishResult = ref('');
-const supplierError = ref('');
-
-const reorderProduct = ref<Product | null>(null);
-const reorderQty = ref(0);
-const editingSupplier = ref<Supplier | null>(null);
-const supplierSearch = ref('');
-
-const replenishSupplierId = ref('');
-const replenishNote = ref('');
-const replenishItems = ref<Record<string, number>>({});
-
-const movementForm = reactive({
-  productId: '',
-  type: 'entrada' as MovementType,
-  quantity: 1,
-  responsible: '',
-  note: '',
-  justification: '',
-  comprobante: '',
-});
-
-const supplierForm = reactive({
-  name: '',
-  ruc: '',
-  address: '',
-  email: '',
-  phone: '',
-});
-
-const confirmedOrders = computed(() => app.orders.filter((o) => o.status === 'confirmado'));
-const recentMovements = computed(() => app.movements.slice(0, 20));
-
-const filteredProducts = computed(() => {
-  const term = search.value.toLowerCase();
-  return app.products.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term);
-    const matchesCategory = categoryFilter.value === 'all' || p.category === categoryFilter.value;
-    return matchesSearch && matchesCategory;
-  });
-});
-
-const filteredSuppliers = computed(() => {
-  const term = supplierSearch.value.toLowerCase();
-  return app.suppliers.filter(
-    (s) =>
-      s.name.toLowerCase().includes(term) ||
-      s.ruc.includes(supplierSearch.value) ||
-      s.email.toLowerCase().includes(term),
-  );
-});
-
-const productOptions = computed(() =>
-  app.products.map((p) => ({ label: `${p.name} (Stock: ${p.stock})`, value: p.id })),
-);
-
-const selectedSupplier = computed(() =>
-  app.suppliers.find((s) => s.id === replenishSupplierId.value),
-);
-
-const replenishTotal = computed(() =>
-  Object.entries(replenishItems.value).reduce((sum, [pid, qty]) => {
-    const product = app.products.find((p) => p.id === pid);
-    return sum + (product ? qty * product.price : 0);
-  }, 0),
-);
-
-function openMovement() {
-  movementError.value = '';
-  showForm.value = true;
-}
-
-function submitMovement() {
-  movementError.value = '';
-  if (!movementForm.productId || movementForm.quantity < 1) return;
-
-  const product = app.products.find((p) => p.id === movementForm.productId);
-  if (!product) return;
-
-  if (movementForm.type === 'salida' && movementForm.quantity > product.stock) {
-    movementError.value = `Stock insuficiente. Disponible: ${product.stock} unidades.`;
-    return;
-  }
-  if (movementForm.type === 'ajuste' && !movementForm.justification.trim()) {
-    movementError.value = 'La justificación es obligatoria para ajustes de inventario.';
-    return;
-  }
-
-  const result = addMovement({
-    date: new Date().toISOString().split('T')[0],
-    productId: product.id,
-    productName: product.name,
-    type: movementForm.type,
-    quantity: movementForm.quantity,
-    responsible: movementForm.responsible || app.profile?.full_name || 'Usuario actual',
-    note: movementForm.note,
-    justification: movementForm.justification,
-    comprobante: movementForm.comprobante,
-  });
-
-  if (!result.success) {
-    movementError.value = result.error || 'Error al registrar movimiento.';
-    return;
-  }
-
-  showForm.value = false;
-  movementForm.productId = '';
-  movementForm.type = 'entrada';
-  movementForm.quantity = 1;
-  movementForm.responsible = '';
-  movementForm.note = '';
-  movementForm.justification = '';
-  movementForm.comprobante = '';
-}
-
-function openReplenish() {
-  replenishError.value = '';
-  replenishResult.value = '';
-  showReplenish.value = true;
-}
-
-function openReplenishFromAlert() {
-  const initial: Record<string, number> = {};
-  criticalProducts.value.forEach((p) => {
-    initial[p.id] = Math.max(0, p.reorderPoint - p.stock + p.minStock);
-  });
-  replenishItems.value = initial;
-  replenishError.value = '';
-  replenishResult.value = '';
-  showReplenish.value = true;
-}
-
-function setReplenishQty(pid: string, value: number | null) {
-  replenishItems.value = {
-    ...replenishItems.value,
-    [pid]: Math.max(0, value ?? 0),
-  };
-}
-
-function generateReplenishment() {
-  replenishError.value = '';
-
-  const items = Object.entries(replenishItems.value)
-    .filter(([, qty]) => qty > 0)
-    .map(([pid, qty]) => {
-      const product = app.products.find((pr) => pr.id === pid);
-      return {
-        productId: pid,
-        productName: product?.name ?? '',
-        quantity: qty,
-        price: product?.price ?? 0,
-      };
-    });
-
-  if (items.length === 0) return;
-  if (!selectedSupplier.value) {
-    replenishError.value = 'Selecciona un proveedor.';
-    return;
-  }
-
-  const supplierName = selectedSupplier.value.name;
-  const result = createReplenishment(items, supplierName, replenishNote.value);
-  const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0).toFixed(2);
-
-  if (result.requiresApproval) {
-    replenishResult.value = `Solicitud de ${total} creada. Supera el umbral de ${app.config.approvalThreshold} - requiere aprobación del Gerente.`;
-  } else {
-    replenishResult.value = `Solicitud de ${total} enviada por correo al proveedor ${supplierName}.`;
-  }
-
-  replenishItems.value = {};
-  replenishSupplierId.value = '';
-  replenishNote.value = '';
-  window.setTimeout(() => {
-    replenishResult.value = '';
-    showReplenish.value = false;
-  }, 4000);
-}
-
-function openReorder(product: Product) {
-  reorderProduct.value = product;
-  reorderQty.value = Math.max(0, product.reorderPoint - product.stock + product.minStock);
-  showReorder.value = true;
-}
-
-function applyReorder() {
-  if (!reorderProduct.value) return;
-  updateProduct(reorderProduct.value.id, { reorderPoint: reorderQty.value });
-  showReorder.value = false;
-  reorderProduct.value = null;
-}
-
-function openSupplierForm(supplier?: Supplier) {
-  supplierError.value = '';
-  if (supplier) {
-    editingSupplier.value = supplier;
-    Object.assign(supplierForm, {
-      name: supplier.name,
-      ruc: supplier.ruc,
-      address: supplier.address,
-      email: supplier.email,
-      phone: supplier.phone,
-    });
-  } else {
-    editingSupplier.value = null;
-    Object.assign(supplierForm, { name: '', ruc: '', address: '', email: '', phone: '' });
-  }
-  showSupplierForm.value = true;
-}
-
-function submitSupplier() {
-  supplierError.value = '';
-  if (!supplierForm.name.trim() || !supplierForm.ruc.trim()) {
-    supplierError.value = 'Nombre y RUC son obligatorios.';
-    return;
-  }
-
-  if (editingSupplier.value) {
-    updateSupplier(editingSupplier.value.id, { ...supplierForm });
-  } else {
-    addSupplier({ ...supplierForm });
-  }
-
-  showSupplierForm.value = false;
-}
-
-function handleDeleteSupplier(id: string) {
-  deleteSupplier(id);
-  if (replenishSupplierId.value === id) replenishSupplierId.value = '';
-}
-
-function stockSeverity(product: Product): Severity {
-  const status = getStockStatus(product);
-  if (status === 'critico') return 'danger';
-  if (status === 'sin_configurar') return 'secondary';
-  return 'success';
-}
-
-function stockLabel(product: Product) {
-  const status = getStockStatus(product);
-  if (status === 'critico') return 'Crítico';
-  if (status === 'sin_configurar') return 'Sin configurar';
-  return 'Normal';
-}
-
-function abcSeverity(abc: ABCClass): Severity {
-  if (abc === 'A') return 'info';
-  if (abc === 'B') return 'warn';
-  return 'secondary';
-}
-
-function movementSeverity(type: MovementType): Severity {
-  if (type === 'entrada') return 'success';
-  if (type === 'salida') return 'danger';
-  return 'warn';
-}
-
-function movementLabel(type: MovementType) {
-  if (type === 'entrada') return 'Entrada';
-  if (type === 'salida') return 'Salida';
-  return 'Ajuste';
-}
-
-function movementIcon(type: MovementType) {
-  if (type === 'entrada') return 'pi-arrow-up';
-  if (type === 'salida') return 'pi-arrow-down';
-  return 'pi-sliders-h';
-}
-
-function replenishmentSeverity(status: ReplenishmentStatus): Severity {
-  if (status === 'pendiente_aprobacion') return 'warn';
-  if (status === 'enviada') return 'info';
-  if (status === 'en_transito') return 'info';
-  return 'success';
-}
-
-function replenishmentLabel(status: ReplenishmentStatus) {
-  if (status === 'pendiente_aprobacion') return 'Pendiente aprobación';
-  if (status === 'enviada') return 'Enviada al proveedor';
-  if (status === 'en_transito') return 'En tránsito';
-  return 'Recibida';
-}
-
-function replenishmentIcon(status: ReplenishmentStatus) {
-  if (status === 'pendiente_aprobacion') return 'pi-clock';
-  if (status === 'enviada') return 'pi-envelope';
-  if (status === 'en_transito') return 'pi-truck';
-  return 'pi-check';
-}
-
-function movementDetail(movement: KardexMovement) {
-  return movement.note || movement.justification || '-';
-}
-</script>
-
 <template>
   <div class="stack-6">
     <div class="kpi-grid">
@@ -1088,3 +731,360 @@ function movementDetail(movement: KardexMovement) {
     </Dialog>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue';
+import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
+import IconField from 'primevue/iconfield';
+import InputIcon from 'primevue/inputicon';
+import InputNumber from 'primevue/inputnumber';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
+import ToggleSwitch from 'primevue/toggleswitch';
+import KpiCard from '@/components/KpiCard.vue';
+import {
+  addMovement,
+  addSupplier,
+  app,
+  createReplenishment,
+  criticalProducts,
+  deleteSupplier,
+  dispatchOrder,
+  getStockStatus,
+  totalStock,
+  toggleProductActive,
+  updateProduct,
+  updateReplenishmentStatus,
+  updateSupplier,
+} from '@/stores/app';
+import type {
+  ABCClass,
+  KardexMovement,
+  MovementType,
+  Product,
+  ReplenishmentStatus,
+  Supplier,
+} from '@/types';
+
+type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+
+const movementTypes: MovementType[] = ['entrada', 'salida', 'ajuste'];
+const categoryOptions = [
+  { label: 'Todas', value: 'all' },
+  { label: 'Paletas', value: 'Paletas' },
+  { label: 'Vasos', value: 'Vasos' },
+  { label: 'Litros', value: 'Litros' },
+  { label: 'Conos', value: 'Conos' },
+  { label: 'Especiales', value: 'Especiales' },
+];
+
+const search = ref('');
+const categoryFilter = ref('all');
+
+const showForm = ref(false);
+const showReplenish = ref(false);
+const showSuppliers = ref(false);
+const showSupplierForm = ref(false);
+const showReorder = ref(false);
+
+const movementError = ref('');
+const replenishError = ref('');
+const replenishResult = ref('');
+const supplierError = ref('');
+
+const reorderProduct = ref<Product | null>(null);
+const reorderQty = ref(0);
+const editingSupplier = ref<Supplier | null>(null);
+const supplierSearch = ref('');
+
+const replenishSupplierId = ref('');
+const replenishNote = ref('');
+const replenishItems = ref<Record<string, number>>({});
+
+const movementForm = reactive({
+  productId: '',
+  type: 'entrada' as MovementType,
+  quantity: 1,
+  responsible: '',
+  note: '',
+  justification: '',
+  comprobante: '',
+});
+
+const supplierForm = reactive({
+  name: '',
+  ruc: '',
+  address: '',
+  email: '',
+  phone: '',
+});
+
+const confirmedOrders = computed(() => app.orders.filter((o) => o.status === 'confirmado'));
+const recentMovements = computed(() => app.movements.slice(0, 20));
+
+const filteredProducts = computed(() => {
+  const term = search.value.toLowerCase();
+  return app.products.filter((p) => {
+    const matchesSearch = p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term);
+    const matchesCategory = categoryFilter.value === 'all' || p.category === categoryFilter.value;
+    return matchesSearch && matchesCategory;
+  });
+});
+
+const filteredSuppliers = computed(() => {
+  const term = supplierSearch.value.toLowerCase();
+  return app.suppliers.filter(
+    (s) =>
+      s.name.toLowerCase().includes(term) ||
+      s.ruc.includes(supplierSearch.value) ||
+      s.email.toLowerCase().includes(term),
+  );
+});
+
+const productOptions = computed(() =>
+  app.products.map((p) => ({ label: `${p.name} (Stock: ${p.stock})`, value: p.id })),
+);
+
+const selectedSupplier = computed(() =>
+  app.suppliers.find((s) => s.id === replenishSupplierId.value),
+);
+
+const replenishTotal = computed(() =>
+  Object.entries(replenishItems.value).reduce((sum, [pid, qty]) => {
+    const product = app.products.find((p) => p.id === pid);
+    return sum + (product ? qty * product.price : 0);
+  }, 0),
+);
+
+function openMovement() {
+  movementError.value = '';
+  showForm.value = true;
+}
+
+function submitMovement() {
+  movementError.value = '';
+  if (!movementForm.productId || movementForm.quantity < 1) return;
+
+  const product = app.products.find((p) => p.id === movementForm.productId);
+  if (!product) return;
+
+  if (movementForm.type === 'salida' && movementForm.quantity > product.stock) {
+    movementError.value = `Stock insuficiente. Disponible: ${product.stock} unidades.`;
+    return;
+  }
+  if (movementForm.type === 'ajuste' && !movementForm.justification.trim()) {
+    movementError.value = 'La justificación es obligatoria para ajustes de inventario.';
+    return;
+  }
+
+  const result = addMovement({
+    date: new Date().toISOString().split('T')[0],
+    productId: product.id,
+    productName: product.name,
+    type: movementForm.type,
+    quantity: movementForm.quantity,
+    responsible: movementForm.responsible || app.profile?.full_name || 'Usuario actual',
+    note: movementForm.note,
+    justification: movementForm.justification,
+    comprobante: movementForm.comprobante,
+  });
+
+  if (!result.success) {
+    movementError.value = result.error || 'Error al registrar movimiento.';
+    return;
+  }
+
+  showForm.value = false;
+  movementForm.productId = '';
+  movementForm.type = 'entrada';
+  movementForm.quantity = 1;
+  movementForm.responsible = '';
+  movementForm.note = '';
+  movementForm.justification = '';
+  movementForm.comprobante = '';
+}
+
+function openReplenish() {
+  replenishError.value = '';
+  replenishResult.value = '';
+  showReplenish.value = true;
+}
+
+function openReplenishFromAlert() {
+  const initial: Record<string, number> = {};
+  criticalProducts.value.forEach((p) => {
+    initial[p.id] = Math.max(0, p.reorderPoint - p.stock + p.minStock);
+  });
+  replenishItems.value = initial;
+  replenishError.value = '';
+  replenishResult.value = '';
+  showReplenish.value = true;
+}
+
+function setReplenishQty(pid: string, value: number | null) {
+  replenishItems.value = {
+    ...replenishItems.value,
+    [pid]: Math.max(0, value ?? 0),
+  };
+}
+
+function generateReplenishment() {
+  replenishError.value = '';
+
+  const items = Object.entries(replenishItems.value)
+    .filter(([, qty]) => qty > 0)
+    .map(([pid, qty]) => {
+      const product = app.products.find((pr) => pr.id === pid);
+      return {
+        productId: pid,
+        productName: product?.name ?? '',
+        quantity: qty,
+        price: product?.price ?? 0,
+      };
+    });
+
+  if (items.length === 0) return;
+  if (!selectedSupplier.value) {
+    replenishError.value = 'Selecciona un proveedor.';
+    return;
+  }
+
+  const supplierName = selectedSupplier.value.name;
+  const result = createReplenishment(items, supplierName, replenishNote.value);
+  const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0).toFixed(2);
+
+  if (result.requiresApproval) {
+    replenishResult.value = `Solicitud de ${total} creada. Supera el umbral de ${app.config.approvalThreshold} - requiere aprobación del Gerente.`;
+  } else {
+    replenishResult.value = `Solicitud de ${total} enviada por correo al proveedor ${supplierName}.`;
+  }
+
+  replenishItems.value = {};
+  replenishSupplierId.value = '';
+  replenishNote.value = '';
+  window.setTimeout(() => {
+    replenishResult.value = '';
+    showReplenish.value = false;
+  }, 4000);
+}
+
+function openReorder(product: Product) {
+  reorderProduct.value = product;
+  reorderQty.value = Math.max(0, product.reorderPoint - product.stock + product.minStock);
+  showReorder.value = true;
+}
+
+function applyReorder() {
+  if (!reorderProduct.value) return;
+  updateProduct(reorderProduct.value.id, { reorderPoint: reorderQty.value });
+  showReorder.value = false;
+  reorderProduct.value = null;
+}
+
+function openSupplierForm(supplier?: Supplier) {
+  supplierError.value = '';
+  if (supplier) {
+    editingSupplier.value = supplier;
+    Object.assign(supplierForm, {
+      name: supplier.name,
+      ruc: supplier.ruc,
+      address: supplier.address,
+      email: supplier.email,
+      phone: supplier.phone,
+    });
+  } else {
+    editingSupplier.value = null;
+    Object.assign(supplierForm, { name: '', ruc: '', address: '', email: '', phone: '' });
+  }
+  showSupplierForm.value = true;
+}
+
+function submitSupplier() {
+  supplierError.value = '';
+  if (!supplierForm.name.trim() || !supplierForm.ruc.trim()) {
+    supplierError.value = 'Nombre y RUC son obligatorios.';
+    return;
+  }
+
+  if (editingSupplier.value) {
+    updateSupplier(editingSupplier.value.id, { ...supplierForm });
+  } else {
+    addSupplier({ ...supplierForm });
+  }
+
+  showSupplierForm.value = false;
+}
+
+function handleDeleteSupplier(id: string) {
+  deleteSupplier(id);
+  if (replenishSupplierId.value === id) replenishSupplierId.value = '';
+}
+
+function stockSeverity(product: Product): Severity {
+  const status = getStockStatus(product);
+  if (status === 'critico') return 'danger';
+  if (status === 'sin_configurar') return 'secondary';
+  return 'success';
+}
+
+function stockLabel(product: Product) {
+  const status = getStockStatus(product);
+  if (status === 'critico') return 'Crítico';
+  if (status === 'sin_configurar') return 'Sin configurar';
+  return 'Normal';
+}
+
+function abcSeverity(abc: ABCClass): Severity {
+  if (abc === 'A') return 'info';
+  if (abc === 'B') return 'warn';
+  return 'secondary';
+}
+
+function movementSeverity(type: MovementType): Severity {
+  if (type === 'entrada') return 'success';
+  if (type === 'salida') return 'danger';
+  return 'warn';
+}
+
+function movementLabel(type: MovementType) {
+  if (type === 'entrada') return 'Entrada';
+  if (type === 'salida') return 'Salida';
+  return 'Ajuste';
+}
+
+function movementIcon(type: MovementType) {
+  if (type === 'entrada') return 'pi-arrow-up';
+  if (type === 'salida') return 'pi-arrow-down';
+  return 'pi-sliders-h';
+}
+
+function replenishmentSeverity(status: ReplenishmentStatus): Severity {
+  if (status === 'pendiente_aprobacion') return 'warn';
+  if (status === 'enviada') return 'info';
+  if (status === 'en_transito') return 'info';
+  return 'success';
+}
+
+function replenishmentLabel(status: ReplenishmentStatus) {
+  if (status === 'pendiente_aprobacion') return 'Pendiente aprobación';
+  if (status === 'enviada') return 'Enviada al proveedor';
+  if (status === 'en_transito') return 'En tránsito';
+  return 'Recibida';
+}
+
+function replenishmentIcon(status: ReplenishmentStatus) {
+  if (status === 'pendiente_aprobacion') return 'pi-clock';
+  if (status === 'enviada') return 'pi-envelope';
+  if (status === 'en_transito') return 'pi-truck';
+  return 'pi-check';
+}
+
+function movementDetail(movement: KardexMovement) {
+  return movement.note || movement.justification || '-';
+}
+</script>

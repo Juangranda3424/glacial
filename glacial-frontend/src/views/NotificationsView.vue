@@ -1,82 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
-import Button from 'primevue/button';
-import SelectButton from 'primevue/selectbutton';
-import Tag from 'primevue/tag';
-import {
-  app,
-  markAllNotificationsRead,
-  markNotificationRead,
-  unreadNotifications,
-} from '@/stores/app';
-import type { NotificationCategory, NotificationItem, NotificationPriority } from '@/types';
-
-type NotificationFilter = NotificationCategory | 'todos';
-
-const filterOptions: { label: string; value: NotificationFilter }[] = [
-  { label: 'Todas', value: 'todos' },
-  { label: 'Stock', value: 'stock' },
-  { label: 'Pedidos', value: 'pedido' },
-  { label: 'Recompra', value: 'recompra' },
-  { label: 'Sistema', value: 'sistema' },
-  { label: 'Despacho', value: 'despacho' },
-];
-
-const filter = ref<NotificationFilter>('todos');
-
-const filtered = computed(() =>
-  filter.value === 'todos'
-    ? app.notifications
-    : app.notifications.filter((item) => item.category === filter.value),
-);
-
-function iconFor(category: NotificationCategory) {
-  switch (category) {
-    case 'stock':
-      return 'pi-box';
-    case 'pedido':
-      return 'pi-shopping-cart';
-    case 'recompra':
-      return 'pi-refresh';
-    case 'despacho':
-      return 'pi-truck';
-    default:
-      return 'pi-info-circle';
-  }
-}
-
-function toneFor(priority: NotificationPriority) {
-  if (priority === 'alta') return 'tone-red';
-  if (priority === 'media') return 'tone-amber';
-  return 'tone-ice';
-}
-
-function prioritySeverity(priority: NotificationPriority) {
-  if (priority === 'alta') return 'danger';
-  if (priority === 'media') return 'warn';
-  return 'secondary';
-}
-
-function priorityLabel(priority: NotificationPriority) {
-  if (priority === 'alta') return 'Prioridad alta';
-  if (priority === 'media') return 'Prioridad media';
-  return 'Informativa';
-}
-
-function timeLabel(date: string) {
-  const hours = Math.max(1, Math.floor((Date.now() - new Date(date).getTime()) / 3600000));
-  return hours < 24 ? `Hace ${hours} h` : `Hace ${Math.floor(hours / 24)} d`;
-}
-
-function markAll() {
-  void markAllNotificationsRead();
-}
-
-function markOne(item: NotificationItem) {
-  void markNotificationRead(item.id);
-}
-</script>
-
 <template>
   <div class="stack-6">
     <div class="page-head">
@@ -159,3 +80,82 @@ function markOne(item: NotificationItem) {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import Button from 'primevue/button';
+import SelectButton from 'primevue/selectbutton';
+import Tag from 'primevue/tag';
+import {
+  app,
+  markAllNotificationsRead,
+  markNotificationRead,
+  unreadNotifications,
+} from '@/stores/app';
+import type { NotificationCategory, NotificationItem, NotificationPriority } from '@/types';
+
+type NotificationFilter = NotificationCategory | 'todos';
+
+const filterOptions: { label: string; value: NotificationFilter }[] = [
+  { label: 'Todas', value: 'todos' },
+  { label: 'Stock', value: 'stock' },
+  { label: 'Pedidos', value: 'pedido' },
+  { label: 'Recompra', value: 'recompra' },
+  { label: 'Sistema', value: 'sistema' },
+  { label: 'Despacho', value: 'despacho' },
+];
+
+const filter = ref<NotificationFilter>('todos');
+
+const filtered = computed(() =>
+  filter.value === 'todos'
+    ? app.notifications
+    : app.notifications.filter((item) => item.category === filter.value),
+);
+
+function iconFor(category: NotificationCategory) {
+  switch (category) {
+    case 'stock':
+      return 'pi-box';
+    case 'pedido':
+      return 'pi-shopping-cart';
+    case 'recompra':
+      return 'pi-refresh';
+    case 'despacho':
+      return 'pi-truck';
+    default:
+      return 'pi-info-circle';
+  }
+}
+
+function toneFor(priority: NotificationPriority) {
+  if (priority === 'alta') return 'tone-red';
+  if (priority === 'media') return 'tone-amber';
+  return 'tone-ice';
+}
+
+function prioritySeverity(priority: NotificationPriority) {
+  if (priority === 'alta') return 'danger';
+  if (priority === 'media') return 'warn';
+  return 'secondary';
+}
+
+function priorityLabel(priority: NotificationPriority) {
+  if (priority === 'alta') return 'Prioridad alta';
+  if (priority === 'media') return 'Prioridad media';
+  return 'Informativa';
+}
+
+function timeLabel(date: string) {
+  const hours = Math.max(1, Math.floor((Date.now() - new Date(date).getTime()) / 3600000));
+  return hours < 24 ? `Hace ${hours} h` : `Hace ${Math.floor(hours / 24)} d`;
+}
+
+function markAll() {
+  void markAllNotificationsRead();
+}
+
+function markOne(item: NotificationItem) {
+  void markNotificationRead(item.id);
+}
+</script>

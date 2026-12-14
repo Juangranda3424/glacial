@@ -1,24 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue';
-import Button from 'primevue/button';
-import Popover from 'primevue/popover';
-import { app, signOut, unreadNotifications } from '@/stores/app';
-import { ROLE_LABELS } from '@/types';
-
-const menu = ref();
-const initial = computed(() => app.profile?.full_name.charAt(0).toUpperCase() ?? '');
-const roleLabel = computed(() => (app.profile ? ROLE_LABELS[app.profile.role] : ''));
-
-function toggleMenu(event: Event) {
-  menu.value?.toggle(event);
-}
-
-async function handleSignOut() {
-  menu.value?.hide();
-  await signOut();
-}
-</script>
-
 <template>
   <div v-if="app.profile" class="user-menu">
     <Button
@@ -63,3 +42,24 @@ async function handleSignOut() {
     </Popover>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import Button from 'primevue/button';
+import Popover from 'primevue/popover';
+import { app, signOut, unreadNotifications } from '@/stores/app';
+import { ROLE_LABELS } from '@/types';
+
+const menu = ref();
+const initial = computed(() => app.profile?.full_name.charAt(0).toUpperCase() ?? '');
+const roleLabel = computed(() => (app.profile ? ROLE_LABELS[app.profile.role] : ''));
+
+function toggleMenu(event: Event) {
+  menu.value?.toggle(event);
+}
+
+async function handleSignOut() {
+  menu.value?.hide();
+  await signOut();
+}
+</script>
