@@ -127,29 +127,6 @@
           </div>
         </form>
 
-        <div v-if="mode === 'login'" class="mt-4">
-          <div class="divider">
-            <span>Acceso rápido demo</span>
-          </div>
-
-          <div class="quick-grid mt-3">
-            <Button
-              v-for="qa in QUICK_ACCESS"
-              :key="qa.role"
-              severity="secondary"
-              outlined
-              class="quick-button"
-              :disabled="loading"
-              @click="quickAccess(qa.email)"
-            >
-              <span class="quick-icon" :class="qa.tone">
-                <i class="pi pi-bolt"></i>
-              </span>
-              <span>{{ qa.label }}</span>
-            </Button>
-          </div>
-        </div>
-
         <button type="button" class="auth-switch" @click="switchMode">
           {{
             mode === 'login'
@@ -171,27 +148,8 @@ import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import Message from 'primevue/message';
 import { signIn, signUp } from '@/stores/app';
-import { ROLE_LABELS } from '@/types';
-import type { Role } from '@/types';
-
-interface QuickAccess {
-  role: Role;
-  name: string;
-  email: string;
-  label: string;
-  tone: 'ice' | 'emerald' | 'amber' | 'frost';
-}
-
-const QUICK_ACCESS: QuickAccess[] = [
-  { role: 'gerente', name: 'Marta Rivas', email: 'gerente@helados.test', label: ROLE_LABELS.gerente, tone: 'ice' },
-  { role: 'bodeguero', name: 'Carlos Bodega', email: 'bodeguero@helados.test', label: ROLE_LABELS.bodeguero, tone: 'emerald' },
-  { role: 'vendedor', name: 'Ana Torres', email: 'vendedor@helados.test', label: ROLE_LABELS.vendedor, tone: 'amber' },
-  { role: 'cliente', name: 'Pedro León', email: 'cliente@helados.test', label: ROLE_LABELS.cliente, tone: 'frost' },
-];
 
 const FEATURES = ['Inventario vivo', 'Alertas preventivas', 'Catálogo 3D / RA'];
-const DEMO_PASSWORD = 'Helados2026!';
-const DEMO_MAP = new Map(QUICK_ACCESS.map((q) => [q.email, q]));
 
 const mode = ref<'login' | 'signup'>('login');
 const fullName = ref('');
@@ -224,22 +182,6 @@ async function handleSubmit() {
 
   if (result.error) error.value = result.error;
   if (result.message) message.value = result.message;
-}
-
-async function quickAccess(roleEmail: string) {
-  const demo = DEMO_MAP.get(roleEmail);
-  if (!demo) return;
-  error.value = '';
-  message.value = 'Ingresando con el usuario demo...';
-  loading.value = true;
-
-  const result = await signIn(roleEmail, DEMO_PASSWORD);
-
-  loading.value = false;
-  message.value = '';
-  if (result.error) {
-    error.value = `No se pudo ingresar como ${demo.label}. El usuario demo (${roleEmail}) debe existir en la base de datos con la contraseña ${DEMO_PASSWORD}.`;
-  }
 }
 
 function switchMode() {

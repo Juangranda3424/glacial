@@ -60,7 +60,6 @@ con un único origen y la cookie `httpOnly` de refresh funciona sin configurar C
 ```
 src/
   components/   Componentes compartidos (menú, tarjetas KPI, visor 3D)
-  data/         Datos semilla usados como estado inicial
   lib/api.ts    Cliente HTTP, refresh y tipos de los microservicios
   stores/app.ts Estado de la aplicación y llamadas a la API
   views/        Vistas por rol y pantalla de acceso
@@ -72,6 +71,3 @@ Las acciones se aplican primero en memoria (UI optimista) y luego se sincronizan
 Si un servicio no responde, se conserva el estado local y se registra una advertencia en la
 consola. La auditoría y la configuración global son locales: ningún microservicio expone un
 endpoint para persistirlas.
-
-Los accesos rápidos de la pantalla de login son solo atajos: requieren que el usuario demo
-exista en la base de datos con la contraseña indicada.

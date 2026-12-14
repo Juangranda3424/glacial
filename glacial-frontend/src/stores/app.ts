@@ -17,16 +17,6 @@ import type {
   StockStatus,
 } from '@/types';
 import {
-  seedProducts,
-  seedMovements,
-  seedOrders,
-  seedClients,
-  seedReplenishments,
-  seedAuditLogs,
-  seedConfig,
-  seedSuppliers,
-} from '@/data/seedData';
-import {
   apiErrorMessage,
   authApi,
   clearAccessToken,
@@ -43,6 +33,13 @@ import type {
   SupplierDto,
   UserDto,
 } from '@/lib/api';
+
+const DEFAULT_CONFIG: GlobalConfig = {
+  approvalThreshold: 0,
+  draftExpiryDays: 0,
+  preventiveEffectivenessTarget: 0,
+  stockBreakTarget: 0,
+};
 
 export interface Profile {
   id: string;
@@ -73,14 +70,14 @@ export const app = reactive({
   profile: null as Profile | null,
   authReady: false,
 
-  products: [...seedProducts] as Product[],
-  movements: [...seedMovements] as KardexMovement[],
-  orders: [...seedOrders] as OrderDraft[],
-  clients: [...seedClients] as Client[],
-  replenishments: [...seedReplenishments] as ReplenishmentRequest[],
-  auditLogs: [...seedAuditLogs] as AuditLogEntry[],
-  config: { ...seedConfig } as GlobalConfig,
-  suppliers: [...seedSuppliers] as Supplier[],
+  products: [] as Product[],
+  movements: [] as KardexMovement[],
+  orders: [] as OrderDraft[],
+  clients: [] as Client[],
+  replenishments: [] as ReplenishmentRequest[],
+  auditLogs: [] as AuditLogEntry[],
+  config: { ...DEFAULT_CONFIG } as GlobalConfig,
+  suppliers: [] as Supplier[],
   draftCart: [] as OrderDraftItem[],
   notifications: [] as NotificationItem[],
 });
@@ -143,7 +140,7 @@ function resolveUserRole(user: UserDto): Role {
   return 'cliente';
 }
 
-function mapProfile(user: UserDto): Profile {
+export function mapProfile(user: UserDto): Profile {
   return {
     id: user.id_usuario,
     full_name: buildFullName(user.persona) || user.username,
@@ -198,14 +195,14 @@ function userName(id: string | null | undefined): string | undefined {
 }
 
 function resetAppData() {
-  app.products = [...seedProducts];
-  app.movements = [...seedMovements];
-  app.orders = [...seedOrders];
-  app.clients = [...seedClients];
-  app.replenishments = [...seedReplenishments];
-  app.auditLogs = [...seedAuditLogs];
-  app.config = { ...seedConfig };
-  app.suppliers = [...seedSuppliers];
+  app.products = [];
+  app.movements = [];
+  app.orders = [];
+  app.clients = [];
+  app.replenishments = [];
+  app.auditLogs = [];
+  app.config = { ...DEFAULT_CONFIG };
+  app.suppliers = [];
   app.notifications = [];
   app.draftCart = [];
   users = [];
@@ -569,7 +566,7 @@ async function loadClients() {
 
     const clientUsers = users.filter((user) => resolveUserRole(user) === 'cliente');
     if (clientUsers.length === 0) {
-      app.clients = [...seedClients];
+      app.clients = [];
       return;
     }
 

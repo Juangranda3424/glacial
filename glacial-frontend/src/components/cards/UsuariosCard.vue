@@ -5,10 +5,25 @@
       <h3 class="card-title">Gestión de Usuarios</h3>
     </div>
 
-    <div>
-      <div v-for="user in demoUsers" :key="user.id" class="user-row">
+    <div v-if="loading" class="empty-state">
+      <i class="pi pi-spin pi-spinner"></i>
+      <p>Cargando usuarios...</p>
+    </div>
+
+    <div v-else-if="error" class="empty-state">
+      <i class="pi pi-exclamation-circle"></i>
+      <p>{{ error }}</p>
+    </div>
+
+    <div v-else-if="rows.length === 0" class="empty-state">
+      <i class="pi pi-users"></i>
+      <p>No hay usuarios registrados.</p>
+    </div>
+
+    <div v-else>
+      <div v-for="user in rows" :key="user.id" class="user-row">
         <div class="user-row-main">
-          <div class="user-row-avatar" :class="user.tone">{{ user.initial }}</div>
+          <div class="user-row-avatar" :class="roleTone(user.role)">{{ user.initial }}</div>
           <div>
             <p class="user-row-name">{{ user.name }}</p>
             <p class="user-row-mail">{{ user.email }}</p>
@@ -16,13 +31,11 @@
         </div>
 
         <div class="user-row-actions">
-          <Tag :severity="user.severity" :value="user.role" />
-          <ToggleSwitch
-            v-if="!user.locked"
-            v-model="user.active"
-            aria-label="Activar o desactivar usuario"
+          <Tag :severity="roleSeverity(user.role)" :value="ROLE_LABELS[user.role]" />
+          <Tag
+            :severity="user.active ? 'success' : 'danger'"
+            :value="user.active ? 'Activo' : 'Inactivo'"
           />
-          <Tag v-else severity="success" value="Activo" />
         </div>
       </div>
     </div>
@@ -30,56 +43,66 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import Tag from 'primevue/tag';
-import ToggleSwitch from 'primevue/toggleswitch';
+import { authApi } from '@/lib/api';
+import type { UserDto } from '@/lib/api';
+import { mapProfile } from '@/stores/app';
+import { ROLE_LABELS } from '@/types';
+import type { Role } from '@/types';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
-const demoUsers = ref([
-  {
-    id: 'u1',
-    name: 'Marta Rivas',
-    email: 'gerente@helados.test',
-    role: 'Gerente',
-    initial: 'M',
-    tone: 'tone-ice',
-    severity: 'info' as Severity,
-    active: true,
-    locked: true,
-  },
-  {
-    id: 'u2',
-    name: 'Carlos Bodega',
-    email: 'bodeguero@helados.test',
-    role: 'Bodeguero',
-    initial: 'C',
-    tone: 'tone-amber',
-    severity: 'warn' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u3',
-    name: 'Ana Torres',
-    email: 'vendedor@helados.test',
-    role: 'Vendedor',
-    initial: 'A',
-    tone: 'tone-emerald',
-    severity: 'success' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u4',
-    name: 'Pedro León',
-    email: 'cliente@helados.test',
-    role: 'Cliente',
-    initial: 'P',
-    tone: 'tone-frost',
-    severity: 'secondary' as Severity,
-    active: true,
-    locked: false,
-  },
-]);
+interface UserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  active: boolean;
+  initial: string;
+}
+
+const rows = ref<UserRow[]>([]);
+const loading = ref(true);
+const error = ref('');
+
+function roleTone(role: Role) {
+  if (role === 'gerente') return 'tone-ice';
+  if (role === 'bodeguero') return 'tone-amber';
+  if (role === 'vendedor') return 'tone-emerald';
+  return 'tone-frost';
+}
+
+function roleSeverity(role: Role): Severity {
+  if (role === 'gerente') return 'info';
+  if (role === 'bodeguero') return 'warn';
+  if (role === 'vendedor') return 'success';
+  return 'secondary';
+}
+
+function buildRows(users: UserDto[]): UserRow[] {
+  return users.map((user) => {
+    const profile = mapProfile(user);
+    return {
+      id: profile.id,
+      name: profile.full_name,
+      email: profile.email,
+      role: profile.role,
+      active: profile.is_active,
+      initial: (profile.full_name || profile.email).charAt(0).toUpperCase(),
+    };
+  });
+}
+
+onMounted(async () => {
+  try {
+    const page = await authApi.listUsers();
+    rows.value = buildRows(page.data);
+  } catch (err) {
+    console.warn('[glacial] No se pudo cargar la lista de usuarios', err);
+    error.value = 'No se pudo cargar la lista de usuarios.';
+  } finally {
+    loading.value = false;
+  }
+});
 </script>
