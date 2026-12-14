@@ -532,29 +532,12 @@
       </template>
     </Dialog>
 
-    <Dialog
+    <ReorderDialog
       v-model:visible="showReorder"
-      modal
-      header="Ajustar Punto de Reorden"
-      :style="{ width: 'min(24rem, 95vw)' }"
-    >
-      <div v-if="reorderProduct" class="stack-4">
-        <p class="page-subtitle" style="margin-top: 0">
-          {{ reorderProduct.name }} ({{ reorderProduct.sku }})
-        </p>
-        <div>
-          <label class="field-label" for="reorder-qty">Nuevo punto de reorden</label>
-          <InputNumber id="reorder-qty" v-model="reorderQty" :min="0" show-buttons class="w-full" />
-        </div>
-      </div>
-
-      <template #footer>
-        <Button @click="applyReorder">
-          <i class="pi pi-check"></i>
-          <span>Guardar</span>
-        </Button>
-      </template>
-    </Dialog>
+      :product="reorderProduct"
+      :quantity="reorderQty"
+      @save="applyReorder"
+    />
 
     <Dialog
       v-model:visible="showSuppliers"
@@ -747,6 +730,7 @@ import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import ToggleSwitch from 'primevue/toggleswitch';
 import KpiCard from '@/components/KpiCard.vue';
+import ReorderDialog from '@/components/dialogs/ReorderDialog.vue';
 import {
   addMovement,
   addSupplier,
@@ -979,9 +963,9 @@ function openReorder(product: Product) {
   showReorder.value = true;
 }
 
-function applyReorder() {
+function applyReorder(quantity: number) {
   if (!reorderProduct.value) return;
-  updateProduct(reorderProduct.value.id, { reorderPoint: reorderQty.value });
+  updateProduct(reorderProduct.value.id, { reorderPoint: quantity });
   showReorder.value = false;
   reorderProduct.value = null;
 }
