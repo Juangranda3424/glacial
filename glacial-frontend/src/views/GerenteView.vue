@@ -172,46 +172,7 @@
                 </div>
               </div>
 
-              <div class="abc-summary-grid">
-                <div class="card abc-summary">
-                  <div class="abc-summary-head">
-                    <div class="abc-summary-icon tone-ice">
-                      <i class="pi pi-chart-line"></i>
-                    </div>
-                    <h4 class="card-title">Clase A - Alta Rotación</h4>
-                  </div>
-                  <p class="abc-summary-value text-ice">{{ classA.length }}</p>
-                  <p class="abc-summary-note">
-                    {{ classA.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
-                  </p>
-                </div>
-
-                <div class="card abc-summary b">
-                  <div class="abc-summary-head">
-                    <div class="abc-summary-icon tone-amber">
-                      <i class="pi pi-chart-bar"></i>
-                    </div>
-                    <h4 class="card-title">Clase B - Media Rotación</h4>
-                  </div>
-                  <p class="abc-summary-value text-amber">{{ classB.length }}</p>
-                  <p class="abc-summary-note">
-                    {{ classB.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
-                  </p>
-                </div>
-
-                <div class="card abc-summary c">
-                  <div class="abc-summary-head">
-                    <div class="abc-summary-icon tone-frost">
-                      <i class="pi pi-chart-line"></i>
-                    </div>
-                    <h4 class="card-title">Clase C - Baja Rotación</h4>
-                  </div>
-                  <p class="abc-summary-value text-frost">{{ classC.length }}</p>
-                  <p class="abc-summary-note">
-                    {{ classC.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
-                  </p>
-                </div>
-              </div>
+              <AbcSummaryGrid :class-a="classA" :class-b="classB" :class-c="classC" />
             </div>
           </TabPanel>
 
@@ -367,34 +328,7 @@
 
           <TabPanel value="usuarios">
             <div class="stack-6">
-              <div class="card">
-                <div class="card-header">
-                  <i class="pi pi-users"></i>
-                  <h3 class="card-title">Gestión de Usuarios</h3>
-                </div>
-
-                <div>
-                  <div v-for="user in demoUsers" :key="user.id" class="user-row">
-                    <div class="user-row-main">
-                      <div class="user-row-avatar" :class="user.tone">{{ user.initial }}</div>
-                      <div>
-                        <p class="user-row-name">{{ user.name }}</p>
-                        <p class="user-row-mail">{{ user.email }}</p>
-                      </div>
-                    </div>
-
-                    <div class="user-row-actions">
-                      <Tag :severity="user.severity" :value="user.role" />
-                      <ToggleSwitch
-                        v-if="!user.locked"
-                        v-model="user.active"
-                        aria-label="Activar o desactivar usuario"
-                      />
-                      <Tag v-else severity="success" value="Activo" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <UsuariosCard />
 
               <div class="card info-card">
                 <div class="info-row">
@@ -426,118 +360,12 @@
                 </div>
               </div>
 
-              <div class="card">
-                <DataTable :value="app.auditLogs" data-key="id" class="data-table">
-                  <Column field="user" header="Usuario">
-                    <template #body="{ data }">
-                      <span class="table-strong">{{ data.user }}</span>
-                    </template>
-                  </Column>
-                  <Column header="Fecha / Hora">
-                    <template #body="{ data }">
-                      <span class="table-note">{{ formatDate(data.timestamp) }}</span>
-                    </template>
-                  </Column>
-                  <Column header="Acción">
-                    <template #body="{ data }">
-                      <Tag severity="info" :value="auditAction(data)" />
-                    </template>
-                  </Column>
-                  <Column field="entity" header="Entidad">
-                    <template #body="{ data }">
-                      <span class="table-name">{{ data.entity }}</span>
-                    </template>
-                  </Column>
-                  <Column header="Valor Anterior">
-                    <template #body="{ data }">
-                      <span class="text-red">{{ data.oldValue }}</span>
-                    </template>
-                  </Column>
-                  <Column header="Valor Nuevo">
-                    <template #body="{ data }">
-                      <span class="text-emerald">{{ data.newValue }}</span>
-                    </template>
-                  </Column>
-                </DataTable>
-              </div>
+              <AuditoriaTable />
             </div>
           </TabPanel>
 
           <TabPanel value="config">
-            <div class="card">
-              <div class="card-header">
-                <i class="pi pi-sliders-h"></i>
-                <h3 class="card-title">Umbrales Globales</h3>
-              </div>
-
-              <div class="card-body">
-                <div class="config-field">
-                  <label class="config-label" for="config-threshold">
-                    Monto de Aprobación de Compras (USD)
-                  </label>
-                  <p class="config-hint">
-                    Las solicitudes de reabastecimiento que superen este monto requieren aprobación
-                    explícita del Gerente.
-                  </p>
-                  <InputNumber
-                    id="config-threshold"
-                    v-model="configForm.approvalThreshold"
-                    :min="0"
-                    class="w-full"
-                  />
-                </div>
-
-                <div class="config-field">
-                  <label class="config-label" for="config-expiry">
-                    Días de Expiración de Borradores
-                  </label>
-                  <p class="config-hint">
-                    Los borradores de pedido expiran automáticamente después de este número de
-                    días.
-                  </p>
-                  <InputNumber
-                    id="config-expiry"
-                    v-model="configForm.draftExpiryDays"
-                    :min="1"
-                    class="w-full"
-                  />
-                </div>
-
-                <div class="config-field config-grid-2">
-                  <div>
-                    <label class="config-label" for="config-effectiveness">
-                      Meta de Efectividad Preventiva (%)
-                    </label>
-                    <InputNumber
-                      id="config-effectiveness"
-                      v-model="configForm.preventiveEffectivenessTarget"
-                      :min="0"
-                      :max="100"
-                      class="w-full"
-                    />
-                  </div>
-                  <div>
-                    <label class="config-label" for="config-breaks">
-                      Meta de Roturas de Stock
-                    </label>
-                    <InputNumber
-                      id="config-breaks"
-                      v-model="configForm.stockBreakTarget"
-                      :min="0"
-                      class="w-full"
-                    />
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-3 mt-4">
-                  <Button @click="saveConfig">
-                    <i class="pi pi-check"></i>
-                    <span>Guardar Configuración</span>
-                  </Button>
-                  <span v-if="saved" class="saved-note">Configuración guardada correctamente.</span>
-                </div>
-              </div>
-            </div>
+            <ConfigUmbralesCard />
           </TabPanel>
         </TabPanels>
       </Tabs>
@@ -548,9 +376,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import Button from 'primevue/button';
-import DataTable from 'primevue/datatable';
-import Column from 'primevue/column';
-import InputNumber from 'primevue/inputnumber';
 import Select from 'primevue/select';
 import Tabs from 'primevue/tabs';
 import TabList from 'primevue/tablist';
@@ -558,75 +383,28 @@ import Tab from 'primevue/tab';
 import TabPanels from 'primevue/tabpanels';
 import TabPanel from 'primevue/tabpanel';
 import Tag from 'primevue/tag';
-import ToggleSwitch from 'primevue/toggleswitch';
+import AbcSummaryGrid from '@/components/cards/AbcSummaryGrid.vue';
+import AuditoriaTable from '@/components/cards/AuditoriaTable.vue';
+import ConfigUmbralesCard from '@/components/cards/ConfigUmbralesCard.vue';
+import UsuariosCard from '@/components/cards/UsuariosCard.vue';
 import {
   app,
   pendingReplenishments,
-  updateConfig,
   updateOrderStatus,
   updateReplenishmentStatus,
 } from '@/stores/app';
-import type { AuditLogEntry, OrderStatus, ReplenishmentStatus } from '@/types';
+import type { OrderStatus, ReplenishmentStatus } from '@/types';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
 const activeTab = ref('dashboard');
 const dateRange = ref('30');
-const saved = ref(false);
-const configForm = ref({ ...app.config });
 
 const dateOptions = [
   { label: 'Últimos 7 días', value: '7' },
   { label: 'Últimos 30 días', value: '30' },
   { label: 'Últimos 90 días', value: '90' },
 ];
-
-const demoUsers = ref([
-  {
-    id: 'u1',
-    name: 'Marta Rivas',
-    email: 'gerente@helados.test',
-    role: 'Gerente',
-    initial: 'M',
-    tone: 'tone-ice',
-    severity: 'info' as Severity,
-    active: true,
-    locked: true,
-  },
-  {
-    id: 'u2',
-    name: 'Carlos Bodega',
-    email: 'bodeguero@helados.test',
-    role: 'Bodeguero',
-    initial: 'C',
-    tone: 'tone-amber',
-    severity: 'warn' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u3',
-    name: 'Ana Torres',
-    email: 'vendedor@helados.test',
-    role: 'Vendedor',
-    initial: 'A',
-    tone: 'tone-emerald',
-    severity: 'success' as Severity,
-    active: true,
-    locked: false,
-  },
-  {
-    id: 'u4',
-    name: 'Pedro León',
-    email: 'cliente@helados.test',
-    role: 'Cliente',
-    initial: 'P',
-    tone: 'tone-frost',
-    severity: 'secondary' as Severity,
-    active: true,
-    locked: false,
-  },
-]);
 
 const classA = computed(() => app.products.filter((p) => p.abcClass === 'A'));
 const classB = computed(() => app.products.filter((p) => p.abcClass === 'B'));
@@ -694,10 +472,6 @@ function replenishmentLabel(status: ReplenishmentStatus) {
   return 'Recibida';
 }
 
-function formatDate(timestamp: string) {
-  return new Date(timestamp).toLocaleString('es');
-}
-
 function approveOrder(id: string) {
   updateOrderStatus(id, 'aprobado');
 }
@@ -708,15 +482,5 @@ function rejectOrder(id: string) {
 
 function approveReplenishment(id: string) {
   updateReplenishmentStatus(id, 'enviada');
-}
-
-function saveConfig() {
-  updateConfig(configForm.value);
-  saved.value = true;
-  window.setTimeout(() => (saved.value = false), 3000);
-}
-
-function auditAction(log: AuditLogEntry) {
-  return log.action;
 }
 </script>
