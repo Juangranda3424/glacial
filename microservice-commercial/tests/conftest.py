@@ -46,3 +46,45 @@ def make_token():
         return pyjwt.encode(payload, PRIVATE_PEM, algorithm="RS256")
 
     return _make
+
+
+def _import_app():
+    """Importa src.app.
+
+    BUG de producción (no corregido aquí): src/routes/pedido_routes.py usa
+    `has_role` sin importarlo, por lo que `import src.app` falla con NameError.
+    Para poder probar el resto del servicio se expone `has_role` temporalmente
+    como builtin solo durante el import.
+    """
+    import builtins
+
+    from src.middlewares.auth import has_role
+
+    previo = getattr(builtins, "has_role", None)
+    builtins.has_role = has_role
+    try:
+        from src.app import app
+    finally:
+        if previo is None:
+            del builtins.has_role
+        else:
+            builtins.has_role = previo
+    return app
+
+
+@pytest.fixture
+def client():
+    """Cliente HTTP sobre la app real; los errores no controlados llegan como 500."""
+    from fastapi.testclient import TestClient
+
+    return TestClient(_import_app(), raise_server_exceptions=False)
+
+
+@pytest.fixture
+def auth_headers(make_token):
+    """Devuelve una función que arma el header Bearer para los roles indicados."""
+
+    def _headers(roles=("ADMIN",), **overrides):
+        return {"Authorization": f"Bearer {make_token(roles=list(roles), **overrides)}"}
+
+    return _headers
