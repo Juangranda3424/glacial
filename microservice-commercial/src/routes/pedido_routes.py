@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from src.controllers.pedido_controller import *
 from src.dtos.pedido import PedidoCreateDTO, PedidoUpdateDTO
-from src.middlewares.auth import verify_token
+from src.middlewares.auth import verify_token, has_role
 from typing import Optional
 
 router = APIRouter(prefix="/api/pedidos", tags=["Pedidos"])
