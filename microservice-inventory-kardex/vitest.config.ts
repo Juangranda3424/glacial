@@ -10,7 +10,9 @@ export default defineConfig({
             provider: 'v8',
             reporter: ['text', 'lcov'],
             include: ['src/**/*.ts'],
-            exclude: ['src/app.ts', 'src/config/**', 'src/repositories/**'],
+            // models/inventory.model.ts solo declara tipos (sin código en runtime)
+            exclude: ['src/models/**'],
+            thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
         },
     },
 });

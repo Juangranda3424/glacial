@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
-import { verifyAccessToken } from '../src/services/jwt.service.js';
+import { loadPublicKey, verifyAccessToken } from '../src/services/jwt.service.js';
 import { HttpError } from '../src/errors/http.error.js';
 import { signTestToken } from './fixtures.js';
 
@@ -50,5 +50,20 @@ describe('jwt.service (solo verificación)', () => {
         );
 
         expect(() => verifyAccessToken(expired)).toThrow();
+    });
+
+    it('loadPublicKey acepta un PEM inline con saltos de línea escapados', () => {
+        const pemPath = process.env['PUBLIC_KEY']!;
+        const pem = fs.readFileSync(pemPath, 'utf-8');
+        const inline = pem.replace(/\n/g, '\\n');
+
+        expect(loadPublicKey(inline)).toBe(pem);
+    });
+
+    it('loadPublicKey lee la clave desde una ruta', () => {
+        const pemPath = process.env['PUBLIC_KEY']!;
+        const pem = fs.readFileSync(pemPath, 'utf-8');
+
+        expect(loadPublicKey(pemPath)).toBe(pem);
     });
 });

@@ -5,7 +5,7 @@ import { config } from '../config/index.js';
 import { HttpError } from '../errors/http.error.js';
 
 /** Acepta una ruta a un .pem o el PEM completo en la variable (con \n escapados) */
-const loadPublicKey = (value: string): string =>
+export const loadPublicKey = (value: string): string =>
     value.includes('BEGIN PUBLIC KEY')
         ? value.replace(/\\n/g, '\n')
         : fs.readFileSync(path.resolve(value), 'utf-8');
