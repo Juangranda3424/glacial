@@ -53,8 +53,8 @@ async def update(id: str, input: ProveedorUpdateDTO):
 @router.delete(
     "/{id}",
     summary="Eliminar proveedor",
-    description="Elimina un proveedor por su ID. Requiere rol ADMIN.",
-    dependencies=[Depends(has_role(['ADMIN']))]
+    description="Elimina un proveedor por su ID. Requiere rol ADMIN o BODEGUERO.",
+    dependencies=[Depends(has_role(['ADMIN', 'BODEGUERO']))]
 )
 async def delete(id: str):
     await delete_proveedor(id)

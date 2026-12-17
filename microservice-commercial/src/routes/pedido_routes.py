@@ -45,11 +45,10 @@ async def create(input: PedidoCreateDTO, payload = Depends(verify_token)):
 @router.patch(
     "/{id}",
     summary="Actualizar pedido",
-    description="Actualiza parcialmente un pedido existente. Requiere rol ADMIN o VENDEDOR.",
-    dependencies=[Depends(has_role(['ADMIN', 'VENDEDOR']))]
+    description="Actualiza parcialmente un pedido existente. ADMIN y VENDEDOR pueden editar cualquier pedido; BODEGUERO solo el estado; CLIENTE solo su propio pedido (confirmarlo o ajustar el total)."
 )
-async def update(id: str, input: PedidoUpdateDTO):
-    return await update_pedido(id, input)
+async def update(id: str, input: PedidoUpdateDTO, payload = Depends(verify_token)):
+    return await update_pedido(id, input, payload)
 
 
 @router.delete(

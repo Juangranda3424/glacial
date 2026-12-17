@@ -14,7 +14,7 @@ userRoutes.use(authenticate);
 userRoutes.get('/me', controller.me);
 userRoutes.patch('/me/password', validate(changePasswordSchema), controller.changeMyPassword);
 
-// Solo ADMIN
-userRoutes.get('/', authorize('ADMIN'), controller.list);
+// Solo ADMIN y VENDEDOR (el vendedor necesita ver a sus clientes)
+userRoutes.get('/', authorize('ADMIN', 'VENDEDOR'), controller.list);
 userRoutes.get('/:id', authorize('ADMIN'), controller.getById);
 userRoutes.patch('/:id', authorize('ADMIN'), validate(updateUserSchema), controller.update);
