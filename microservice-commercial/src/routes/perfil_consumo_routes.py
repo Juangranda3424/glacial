@@ -13,8 +13,8 @@ router.dependencies = [Depends(verify_token)]
     description="Obtiene una lista paginada de perfiles de consumo. Requiere rol ADMIN."
 )
 async def list(
-    page: int = Query(1, ge=1, description="Número de página"),
-    limit: int = Query(20, ge=1, le=100, description="Registros por página (máximo 100)")
+    page: int = Query(1, ge=1, description="N?mero de p?gina"),
+    limit: int = Query(20, ge=1, le=100, description="Registros por p?gina (m?ximo 100)")
 ):
     return await list_perfiles(page=page, limit=limit)
 
@@ -28,10 +28,20 @@ async def me(payload = Depends(verify_token)):
     return await get_my_perfil(payload)
 
 
+@router.post(
+    "/generar-sugerencias",
+    summary="Generar sugerencias semanales de recompra",
+    description="Calcula Fc/FEA para clientes y genera notificaciones semanales para vendedor o gerente. Requiere rol ADMIN.",
+    dependencies=[Depends(has_role(['ADMIN']))]
+)
+async def generar_sugerencias_semanales():
+    return await generar_sugerencias()
+
+
 @router.get(
     "/{id}",
     summary="Obtener perfil por ID",
-    description="Obtiene los detalles de un perfil de consumo específico por su ID."
+    description="Obtiene los detalles de un perfil de consumo espec?fico por su ID."
 )
 async def get(id: str):
     return await get_perfil(id)

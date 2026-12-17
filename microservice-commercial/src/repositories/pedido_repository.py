@@ -47,6 +47,16 @@ class PedidoRepository:
             raise result.error
         return Pedido(**result.data)
 
+    async def confirmar(self, id: str, dias_expiracion: int = 7) -> Pedido:
+        """Confirma de forma atómica mediante la RPC de base de datos."""
+        result = supabase.rpc(
+            'fn_confirmar_pedido',
+            {'p_id_pedido': id, 'p_dias_expiracion': dias_expiracion},
+        ).execute()
+        if result.error:
+            raise result.error
+        return Pedido(**result.data)
+
     async def delete(self, id: str) -> None:
         result = supabase.table(self.TABLE).delete().eq('id_pedido', id).execute()
         if result.error:

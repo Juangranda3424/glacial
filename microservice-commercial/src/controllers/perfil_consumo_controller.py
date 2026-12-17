@@ -28,3 +28,7 @@ async def update_perfil(id: str, input: PerfilConsumoUpdateDTO):
 
 async def delete_perfil(id: str):
     await perfil_consumo_service.delete_perfil(id)
+
+
+async def generar_sugerencias():
+    return await perfil_consumo_service.generar_sugerencias_semanales()

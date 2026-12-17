@@ -1,4 +1,8 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 
@@ -8,10 +12,24 @@ from src.routes.perfil_consumo_routes import router as perfil_consumo_routes
 from src.routes.notificacion_routes import router as notificacion_routes
 from src.routes.solicitud_routes import router as solicitud_routes
 from src.routes.pedido_routes import router as pedido_routes
-from src.middlewares.error_middleware import http_error_handler, validation_error_handler, general_exception_handler
+from src.middlewares.error_middleware import (
+    http_error_handler,
+    http_exception_handler,
+    validation_error_handler,
+    general_exception_handler,
+)
 from src.errors.http_error import HttpError
+from src.jobs.recompra_scheduler import weekly_recompra_scheduler
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(weekly_recompra_scheduler())
+    yield
+    task.cancel()
 
 app = FastAPI(
+    lifespan=lifespan,
     title="GLACIAL - Microservice Commercial",
     description="""
     Microservicio para gestión comercial de GLACIAL.
@@ -59,6 +77,7 @@ app.add_middleware(
 
 # Error handlers
 app.add_exception_handler(HttpError, http_error_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 
