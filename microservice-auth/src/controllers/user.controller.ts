@@ -30,6 +30,12 @@ export const getById = async (req: Request, res: Response) => {
     res.json(await findUser(String(req.params['id'])));
 };
 
+export const create = async (req: Request, res: Response) => {
+    const data = req.body as authService.CreateUserByAdminInput;
+    const user = await authService.createUserByAdmin(data);
+    res.status(201).json(user);
+};
+
 export const update = async (req: Request, res: Response) => {
     const id = String(req.params['id']);
     await findUser(id);

@@ -14,6 +14,13 @@ export interface RegisterInput {
     password: string;
 }
 
+export interface CreateUserByAdminInput {
+    person: NewPerson;
+    username: string;
+    password: string;
+    roleId: string;
+}
+
 export interface UpdateProfileInput {
     username?: string;
     password?: string;
@@ -22,11 +29,26 @@ export interface UpdateProfileInput {
     roleIds?: string[];
 }
 
-/** Registro público: siempre crea un CLIENTE (el rol no se recibe del frontend) */
+const assertUniquePerson = async (person: NewPerson) => {
+    const existingIdentification = await personRepository.getByIdentification(person.identificacion);
+    if (existingIdentification) {
+        throw new HttpError(409, 'La identificaci?n ingresada ya se encuentra registrada');
+    }
+
+    if (person.correo) {
+        const existingEmail = await personRepository.getByEmail(person.correo);
+        if (existingEmail) {
+            throw new HttpError(409, 'El correo ingresado ya se encuentra registrado');
+        }
+    }
+};
+
+/** Registro p?blico: siempre crea un CLIENTE (el rol no se recibe del frontend) */
 export const register = async ({ person, username, password }: RegisterInput) => {
     if (await userRepository.usernameExists(username)) {
-        throw new HttpError(409, 'El usuario ya está registrado');
+        throw new HttpError(409, 'El usuario ya est? registrado');
     }
+    await assertUniquePerson(person);
 
     const clientRole = await roleRepository.getByName('CLIENTE');
     if (!clientRole) throw new HttpError(500, 'No existe el rol CLIENTE');
@@ -42,6 +64,26 @@ export const register = async ({ person, username, password }: RegisterInput) =>
         accessToken: generateAccessToken(user),
         refreshToken: generateRefreshToken(user),
     };
+};
+
+/** Registro administrativo: el Gerente crea usuarios con rol definido */
+export const createUserByAdmin = async ({ person, username, password, roleId }: CreateUserByAdminInput) => {
+    if (await userRepository.usernameExists(username)) {
+        throw new HttpError(409, 'El usuario ya est? registrado');
+    }
+    await assertUniquePerson(person);
+
+    const role = await roleRepository.getById(roleId);
+    if (!role || !role.estado) {
+        throw new HttpError(400, 'El rol seleccionado no es v?lido');
+    }
+
+    return userRepository.createFull({
+        person,
+        username,
+        password_hash: await hashPassword(password),
+        roleIds: [role.id_rol],
+    });
 };
 
 export const login = async (username: string, password: string) => {
@@ -73,12 +115,42 @@ export const getAllUsersService = (options: Pagination = {}) => userRepository.l
 
 export const getProfileByIdService = (userId: string) => userRepository.getFull(userId);
 
+const isLastActiveAdmin = async (userId: string): Promise<boolean> => {
+    const adminRole = await roleRepository.getByName('ADMIN');
+    if (!adminRole) return false;
+
+    const assignedUserIds = await userRoleRepository.listUserIdsByRole(adminRole.id_rol);
+    if (!assignedUserIds.includes(userId)) return false;
+
+    let activeAdmins = 0;
+    for (const id of assignedUserIds) {
+        const user = await userRepository.getById(id);
+        if (user?.estado) activeAdmins += 1;
+    }
+    return activeAdmins <= 1;
+};
+
 /** Actualiza solo lo que llegue. Los roles deben poder cambiarlos solo los ADMIN */
 export const updateProfileService = async (userId: string, data: UpdateProfileInput) => {
     const current = await userRepository.getById(userId);
     if (!current) throw new HttpError(404, 'Usuario no encontrado');
 
     const { username, password, estado, person, roleIds } = data;
+
+    if (estado === false && current.estado) {
+        if (await isLastActiveAdmin(userId)) {
+            throw new HttpError(409, 'No se puede desactivar el ?nico administrador activo');
+        }
+    }
+
+    if (roleIds) {
+        const adminRole = await roleRepository.getByName('ADMIN');
+        const keepsAdminRole = adminRole ? roleIds.includes(adminRole.id_rol) : true;
+        const currentlyAdmin = adminRole ? await userRoleRepository.hasRole(userId, adminRole.nombre) : false;
+        if (currentlyAdmin && !keepsAdminRole && current.estado && (await isLastActiveAdmin(userId))) {
+            throw new HttpError(409, 'No se puede desactivar el ?nico administrador activo');
+        }
+    }
 
     if (person) await personRepository.update(current.id_persona, person);
 
