@@ -62,6 +62,17 @@ async def test_errores_de_postgres_se_mapean(code, status):
     assert response.status_code == status
 
 
+async def test_error_postgres_con_codigo_desconocido_responde_500(monkeypatch):
+    monkeypatch.setattr(logging, "error", lambda *args, **kwargs: None)
+    exc = Exception("db")
+    exc.code = "99999"
+
+    response = await general_exception_handler(None, exc)
+
+    assert response.status_code == 500
+    assert body(response) == {"message": "Error interno del servidor"}
+
+
 async def test_json_mal_formado_responde_400():
     exc = Exception("parse")
     exc.type = "entity.parse.failed"

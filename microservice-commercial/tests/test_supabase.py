@@ -13,6 +13,8 @@ def test_supabase_client_uses_configured_url_and_key(monkeypatch):
 
     module = importlib.import_module("src.config.supabase")
 
-    create_client.assert_called_once_with("http://supabase.local", "test-supabase-key")
+    from src.config.config import config
+
+    create_client.assert_called_once_with(config.supabase.url, config.supabase.key)
     assert module.supabase is fake_client
     sys.modules.pop("src.config.supabase", None)

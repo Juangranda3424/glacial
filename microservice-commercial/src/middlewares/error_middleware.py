@@ -1,4 +1,5 @@
 from fastapi import Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -16,7 +17,7 @@ async def http_error_handler(request: Request, exc: HttpError):
 async def validation_error_handler(request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"message": "Error de validación", "details": exc.errors()}
+        content={"message": "Error de validación", "details": jsonable_encoder(exc.errors())}
     )
 
 

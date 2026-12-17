@@ -75,3 +75,49 @@ def test_is_staff_reconoce_roles_internos():
     assert is_staff(SimpleNamespace(roles=["BODEGUERO"])) is True
     assert is_staff(SimpleNamespace(roles=["VENDEDOR"])) is True
     assert is_staff(SimpleNamespace(roles=["CLIENTE"])) is False
+
+
+async def test_rechaza_un_token_sin_claim_sub():
+    import jwt as pyjwt
+    from datetime import datetime, timedelta, timezone
+
+    from tests.conftest import PRIVATE_PEM
+
+    token = pyjwt.encode(
+        {
+            "user": "ana",
+            "roles": ["ADMIN"],
+            "type": "access",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        },
+        PRIVATE_PEM,
+        algorithm="RS256",
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await verify_token(credentials(token))
+
+    assert error.value.status_code == 401
+    assert error.value.detail == "Token inválido"
+
+
+def test_modulo_auth_sin_clave_publica_valida(monkeypatch):
+    import importlib
+
+    from cryptography.hazmat.primitives import serialization
+
+    from src.middlewares import auth as auth_module
+
+    original = serialization.load_pem_public_key
+    monkeypatch.setattr(
+        serialization,
+        "load_pem_public_key",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("clave invalida")),
+    )
+    importlib.reload(auth_module)
+
+    assert auth_module.PUBLIC_KEY is None
+
+    monkeypatch.setattr(serialization, "load_pem_public_key", original)
+    importlib.reload(auth_module)
+    assert auth_module.PUBLIC_KEY is not None

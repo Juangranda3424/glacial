@@ -34,4 +34,5 @@ Thumbs.db
 *.sqlite
 # Coverage
 .coverage
+.coveragerc
 htmlcov/

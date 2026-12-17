@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from src.controllers import pedido_controller
-from src.dtos.pedido import PedidoUpdateDTO
+from src.dtos.pedido import DetallePedidoCreateDTO, PedidoCreateDTO, PedidoUpdateDTO
 from src.errors.http_error import HttpError
 
 SERVICE = "src.controllers.pedido_controller.pedido_service"
@@ -142,3 +142,56 @@ async def test_rol_desconocido_no_puede_actualizar(monkeypatch):
 
     assert error.value.status == 403
     update.assert_not_awaited()
+
+
+async def test_create_pedido_como_cliente_asigna_cliente(monkeypatch):
+    create = AsyncMock(return_value={"id_pedido": "p1"})
+    monkeypatch.setattr(f"{SERVICE}.create_pedido", create)
+    payload = build_payload(["CLIENTE"], sub="cliente-1")
+    input = PedidoCreateDTO(
+        id_usuario_cliente=uuid4(),
+        estado_pedido="borrador",
+        detalles=[DetallePedidoCreateDTO(id_producto=uuid4(), cantidad=1, precio_unitario=2.0)],
+    )
+
+    result = await pedido_controller.create_pedido(input, payload)
+
+    assert result == {"id_pedido": "p1"}
+    assert str(input.id_usuario_cliente) == "cliente-1"
+    create.assert_awaited_once()
+
+
+async def test_create_pedido_como_vendedor_asigna_vendedor(monkeypatch):
+    create = AsyncMock(return_value={"id_pedido": "p2"})
+    monkeypatch.setattr(f"{SERVICE}.create_pedido", create)
+    payload = build_payload(["VENDEDOR"], sub="vendedor-1")
+    input = PedidoCreateDTO(
+        id_usuario_cliente=uuid4(),
+        estado_pedido="borrador",
+        detalles=[DetallePedidoCreateDTO(id_producto=uuid4(), cantidad=1, precio_unitario=2.0)],
+    )
+
+    result = await pedido_controller.create_pedido(input, payload)
+
+    assert result == {"id_pedido": "p2"}
+    assert str(input.id_usuario_vendedor) == "vendedor-1"
+    create.assert_awaited_once()
+
+
+async def test_create_pedido_como_admin_no_sobrescribe_ids(monkeypatch):
+    create = AsyncMock(return_value={"id_pedido": "p3"})
+    monkeypatch.setattr(f"{SERVICE}.create_pedido", create)
+    cliente_id = uuid4()
+    payload = build_payload(["ADMIN"], sub="admin-1")
+    input = PedidoCreateDTO(
+        id_usuario_cliente=cliente_id,
+        estado_pedido="borrador",
+        detalles=[DetallePedidoCreateDTO(id_producto=uuid4(), cantidad=1, precio_unitario=2.0)],
+    )
+
+    result = await pedido_controller.create_pedido(input, payload)
+
+    assert result == {"id_pedido": "p3"}
+    assert input.id_usuario_cliente == cliente_id
+    assert input.id_usuario_vendedor is None
+    create.assert_awaited_once()

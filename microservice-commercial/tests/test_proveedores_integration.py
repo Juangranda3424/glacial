@@ -104,13 +104,7 @@ def test_crear_proveedor_sin_rol_403(client, auth_headers):
 
 @pytest.mark.parametrize("body", [
     {"id_persona": "no-uuid", "ruc_proveedor": "1"},
-    pytest.param(
-        {"id_persona": str(uuid4()), "ruc_proveedor": "   "},
-        marks=pytest.mark.xfail(
-            reason="BUG: error_middleware.py:19 serializa exc.errors() con ctx.error=ValueError; responde 500 en vez de 422",
-            strict=False,
-        ),
-    ),
+    {"id_persona": str(uuid4()), "ruc_proveedor": "   "},
     {"id_persona": str(uuid4())},
 ])
 def test_crear_proveedor_con_datos_invalidos_422(client, auth_headers, body):
@@ -148,6 +142,17 @@ def test_actualizar_proveedor_con_ruc_de_otro_409(client, auth_headers, monkeypa
     )
 
     assert response.status_code == 409
+
+
+def test_actualizar_proveedor_con_ruc_vacio_422(client, auth_headers):
+    response = client.patch(
+        f"{BASE}{uuid4()}",
+        json={"ruc_proveedor": "   "},
+        headers=auth_headers(["ADMIN"]),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["message"] == "Error de validación"
 
 
 def test_actualizar_proveedor_inexistente_404(client, auth_headers, monkeypatch):
