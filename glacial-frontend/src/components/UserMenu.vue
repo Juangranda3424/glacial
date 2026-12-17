@@ -51,7 +51,11 @@ import { app, signOut, unreadNotifications } from '@/stores/app';
 import { ROLE_LABELS } from '@/types';
 
 const menu = ref();
-const initial = computed(() => app.profile?.full_name.charAt(0).toUpperCase() ?? '');
+const initial = computed(() => {
+  if (!app.profile) return '';
+  const name = app.profile.full_name;
+  return name ? name.charAt(0).toUpperCase() : '';
+});
 const roleLabel = computed(() => (app.profile ? ROLE_LABELS[app.profile.role] : ''));
 
 function toggleMenu(event: Event) {
@@ -62,4 +66,6 @@ async function handleSignOut() {
   menu.value?.hide();
   await signOut();
 }
+
+defineExpose({ initial, roleLabel });
 </script>

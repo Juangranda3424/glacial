@@ -55,6 +55,8 @@ const reminderProductNames = computed(() => {
     .filter(Boolean)
     .join(', ');
 });
+
+defineExpose({ daysToStockOut, reminderProductNames }); 
 </script>
 
 <style scoped>

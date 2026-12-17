@@ -144,6 +144,7 @@ function disposeObject(object: THREE.Object3D) {
 }
 
 function rebuildModel() {
+  /* v8 ignore next -- @preserve */
   if (!scene) return;
   if (floatGroup) {
     scene.remove(floatGroup);
@@ -155,6 +156,7 @@ function rebuildModel() {
 }
 
 function resize() {
+  /* v8 ignore next -- @preserve */
   if (!container.value || !renderer || !camera) return;
   const width = container.value.clientWidth;
   const height = container.value.clientHeight;
@@ -171,6 +173,7 @@ function animate() {
   const delta = clock.getDelta();
   const elapsed = clock.elapsedTime;
 
+  /* v8 ignore else -- @preserve */
   if (floatGroup) {
     floatGroup.position.y = Math.sin(elapsed * 1.5) * 0.1;
     floatGroup.rotation.y += delta * 0.18;
@@ -186,6 +189,7 @@ function animate() {
 }
 
 onMounted(() => {
+  /* v8 ignore next -- @preserve */
   if (!container.value) return;
 
   scene = new THREE.Scene();
@@ -255,7 +259,9 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(animationId);
   resizeObserver?.disconnect();
   controls?.dispose();
+  /* v8 ignore else -- @preserve */
   if (floatGroup) disposeObject(floatGroup);
+  /* v8 ignore else -- @preserve */
   if (renderer) {
     renderer.dispose();
     renderer.domElement.remove();

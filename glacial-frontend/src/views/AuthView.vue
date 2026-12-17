@@ -180,8 +180,8 @@ async function handleSubmit() {
       : await signUp(fullName.value, email.value, password.value, identification.value);
   loading.value = false;
 
-  if (result.error) error.value = result.error;
-  if (result.message) message.value = result.message;
+  error.value = result.error || '';
+  message.value = result.message || '';
 }
 
 function switchMode() {

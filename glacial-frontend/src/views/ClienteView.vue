@@ -308,6 +308,8 @@ function executeConfirm() {
 function startReminderFlow() {
   activeTab.value = 'recordatorios';
 }
+
+defineExpose({ confirmVisible, confirmTotal, executeConfirm, adjustConfirmQty, qtyForItem, confirmingOrder, adjustQty });
 </script>
 
 <style scoped>
