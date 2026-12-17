@@ -207,6 +207,7 @@ comment on table MOVIMIENTOINVENTARIO is 'Inventory and 3D/AR module';
 create index IDX_MOVIMIENTO_PRODUCTO_FK on MOVIMIENTOINVENTARIO (ID_PRODUCTO);
 create index IDX_MOVIMIENTO_USUARIO_FK on MOVIMIENTOINVENTARIO (ID_USUARIO_BODEGUERO);
 create index IDX_MOVIMIENTO_PRODUCTO_FECHA on MOVIMIENTOINVENTARIO (ID_PRODUCTO, FECHA_MOVIMIENTO);
+create index IDX_MOVIMIENTO_FECHA on MOVIMIENTOINVENTARIO (FECHA_MOVIMIENTO);
 
 /*--------------------------------------------------------------*/
 /* Table: PROVEEDOR                                             */
@@ -460,12 +461,21 @@ begin
       (p_id_producto, p_id_usuario, p_tipo, p_cantidad, v_stock, p_observacion)
    returning * into v_mov;
 
-   -- Alerta de stock crítico: se crea una sola pendiente por producto
-   if v_stock <= v_producto.punto_reorden then
-      if v_delta < 0 and not exists (
+   -- Alerta de stock cr?tico: se crea una sola pendiente por producto.
+   -- Si el punto de reorden no est? configurado (<= 0), no se generan alertas.
+   if v_producto.punto_reorden <= 0 then
+      update public.alertastockcritico
+         set estado_alerta = 'RESUELTA'
+       where id_producto = p_id_producto and estado_alerta = 'PENDIENTE';
+   elsif v_stock <= v_producto.punto_reorden then
+      if exists (
          select 1 from public.alertastockcritico
           where id_producto = p_id_producto and estado_alerta = 'PENDIENTE'
       ) then
+         update public.alertastockcritico
+            set stock_detectado = v_stock
+          where id_producto = p_id_producto and estado_alerta = 'PENDIENTE';
+      elsif v_delta < 0 then
          insert into public.alertastockcritico (id_producto, stock_detectado, estado_alerta)
          values (p_id_producto, v_stock, 'PENDIENTE');
       end if;
@@ -479,6 +489,87 @@ begin
    return v_mov;
 end;
 $$;
+
+/* Confirma un pedido de forma at?mica: valida stock real de cada producto,
+   descuenta y registra el movimiento de salida. Si el borrador expir? o el
+   stock ya no alcanza, termina sin descontar nada. */
+create or replace function public.fn_confirmar_pedido(
+   p_id_pedido uuid,
+   p_dias_expiracion integer default 7
+) returns public.pedido
+language plpgsql
+set search_path = public
+as $$
+declare
+   v_pedido public.pedido%rowtype;
+   v_detalle public.detallepedido%rowtype;
+   v_producto public.producto%rowtype;
+   v_stock integer;
+begin
+   select * into v_pedido
+     from public.pedido
+    where id_pedido = p_id_pedido
+      for update;
+
+   if not found then
+      raise exception 'Pedido no encontrado' using errcode = 'GL010';
+   end if;
+
+   if v_pedido.estado_pedido not in ('borrador', 'pendiente') then
+      raise exception 'El pedido ya fue confirmado o no puede confirmarse' using errcode = 'GL011';
+   end if;
+
+   if v_pedido.fecha_pedido < current_timestamp - make_interval(days => p_dias_expiracion) then
+      raise exception 'El borrador expir?; vuelve a generarlo antes de confirmar' using errcode = 'GL012';
+   end if;
+
+   for v_detalle in
+      select * from public.detallepedido where id_pedido = p_id_pedido
+   loop
+      select * into v_producto
+        from public.producto
+       where id_producto = v_detalle.id_producto
+         for update;
+
+      if not found or not v_producto.estado then
+         raise exception 'Producto no encontrado o inactivo en el pedido' using errcode = 'GL013';
+      end if;
+
+      if v_producto.stock_actual < v_detalle.cantidad then
+         raise exception 'Stock insuficiente para %: disponible %, solicitado %',
+            v_producto.nombre, v_producto.stock_actual, v_detalle.cantidad using errcode = 'GL014';
+      end if;
+   end loop;
+
+   for v_detalle in
+      select * from public.detallepedido where id_pedido = p_id_pedido
+   loop
+      update public.producto
+         set stock_actual = stock_actual - v_detalle.cantidad
+       where id_producto = v_detalle.id_producto
+      returning stock_actual into v_stock;
+
+      insert into public.movimientoinventario
+         (id_producto, id_usuario_bodeguero, tipo_movimiento, cantidad, stock_resultante, observacion)
+      values
+         (v_detalle.id_producto, v_pedido.id_usuario_vendedor,
+          'SALIDA', v_detalle.cantidad, v_stock,
+          'Salida por pedido confirmado ' || v_pedido.id_pedido::text);
+   end loop;
+
+   update public.pedido
+      set estado_pedido = 'confirmado'
+    where id_pedido = p_id_pedido
+   returning * into v_pedido;
+
+   return v_pedido;
+end;
+$$;
+
+revoke all on function public.fn_confirmar_pedido(uuid, integer)
+   from public, anon, authenticated;
+grant execute on function public.fn_confirmar_pedido(uuid, integer)
+   to service_role;
 
 -- Solo el backend (service_role) puede ejecutarla
 revoke all on function public.fn_registrar_movimiento(uuid, uuid, varchar, integer, varchar)
