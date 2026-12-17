@@ -16,6 +16,8 @@ const dateOnly = z.iso.date();
 
 export const listMovementsQuerySchema = paginationSchema.extend({
     productId: z.uuid().optional(),
+    /** Búsqueda libre por nombre o SKU del producto */
+    q: z.string().trim().max(100).optional(),
     tipo: z.enum(MOVEMENT_TYPES).optional(),
     desde: dateOnly.optional(),
     hasta: dateOnly.optional(),
