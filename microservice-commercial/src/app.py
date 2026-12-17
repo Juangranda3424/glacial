@@ -1,9 +1,53 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 
-from src.config import config
+from src.config.config import config
+from src.routes.proveedor_routes import router as proveedor_routes
+from src.routes.perfil_consumo_routes import router as perfil_consumo_routes
+from src.routes.notificacion_routes import router as notificacion_routes
+from src.routes.solicitud_routes import router as solicitud_routes
+from src.routes.pedido_routes import router as pedido_routes
+from src.middlewares.error_middleware import http_error_handler, validation_error_handler, general_exception_handler
+from src.errors.http_error import HttpError
 
-app = FastAPI()
+app = FastAPI(
+    title="GLACIAL - Microservice Commercial",
+    description="""
+    Microservicio para gestión comercial de GLACIAL.
+
+    ## Características
+    - Gestión de proveedores
+    - Gestión de pedidos y detalles
+    - Perfiles de consumo de clientes
+    - Solicitudes de reabastecimiento
+    - Notificaciones de recompra
+
+    ## Autenticación
+    Todos los endpoints requieren token JWT Bearer (obtenido desde microservice-auth).
+    Algunos endpoints requieren roles específicos (ADMIN, BODEGUERO, VENDEDOR, CLIENTE).
+
+    ## Códigos de estado HTTP
+    - `200` - Éxito
+    - `400` - Bad Request (datos inválidos)
+    - `401` - Unauthorized (token inválido o vencido)
+    - `403` - Forbidden (sin permisos)
+    - `404` - Not Found (recurso no encontrado)
+    - `409` - Conflict (registro duplicado)
+    - `422` - Unprocessable Entity (error de validación)
+    - `500` - Internal Server Error
+    """,
+    version="1.0.0",
+    contact={
+        "name": "GLACIAL Team",
+    },
+    license_info={
+        "name": "MIT",
+    },
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -13,7 +57,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.get("/health")
+# Error handlers
+app.add_exception_handler(HttpError, http_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.add_exception_handler(Exception, general_exception_handler)
+
+# Include routes
+app.include_router(proveedor_routes)
+app.include_router(perfil_consumo_routes)
+app.include_router(notificacion_routes)
+app.include_router(solicitud_routes)
+app.include_router(pedido_routes)
+
+@app.get(
+    "/health",
+    summary="Health check",
+    description="Verifica que el microservicio esté funcionando correctamente",
+    tags=["Health"]
+)
 def health():
     return {"status": "ok", "service": "microservice-commercial"}
 

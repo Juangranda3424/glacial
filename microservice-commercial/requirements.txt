@@ -1,6 +1,7 @@
 fastapi
-uvicorn
+uvicorn[standard]
 python-dotenv
 pydantic
 PyJWT
 supabase
+cryptography
