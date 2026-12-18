@@ -4,6 +4,20 @@ import { ZodError } from 'zod';
 import { HttpError } from '../errors/http.error.js';
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    // Errores de Multer (subida de archivos)
+    if (err?.name === 'MulterError') {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            res.status(413).json({ message: 'El archivo excede el tamaño máximo de 3.5 MB' });
+            return;
+        }
+        if (err.code === 'LIMIT_FILE_COUNT') {
+            res.status(400).json({ message: 'Solo se permite subir un archivo a la vez' });
+            return;
+        }
+        res.status(400).json({ message: 'Error al procesar el archivo' });
+        return;
+    }
+
     if (err instanceof ZodError) {
         res.status(400).json({
             message: 'Datos inválidos',

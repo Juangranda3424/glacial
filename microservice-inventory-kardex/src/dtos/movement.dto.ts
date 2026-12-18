@@ -10,7 +10,19 @@ export const createMovementSchema = z.strictObject({
     tipo_movimiento: z.enum(MOVEMENT_TYPES),
     cantidad: z.number().int().min(1).max(1_000_000),
     observacion: z.string().trim().max(200).nullable().optional(),
-});
+}).refine(
+    (data) => {
+        // Para ajustes, la observación es obligatoria y debe explicar la razón
+        if (data.tipo_movimiento === 'AJUSTE_POSITIVO' || data.tipo_movimiento === 'AJUSTE_NEGATIVO') {
+            return !!data.observacion && data.observacion.length > 0;
+        }
+        return true;
+    },
+    {
+        message: 'Para movimientos de ajuste, se requiere una justificación obligatoria',
+        path: ['observacion'],
+    }
+);
 
 const dateOnly = z.iso.date();
 

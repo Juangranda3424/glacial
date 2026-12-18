@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import * as service from '../services/product.service.js';
 import { listProductsQuerySchema } from '../dtos/product.dto.js';
 import { currentUser, isStaff } from '../middlewares/auth.middleware.js';
+import { logCrudOperation } from '../services/audit.service.js';
 
 export const list = async (req: Request, res: Response) => {
     const query = listProductsQuerySchema.parse(req.query);
@@ -16,14 +17,67 @@ export const getById = async (req: Request, res: Response) => {
 };
 
 export const create = async (req: Request, res: Response) => {
-    res.status(201).json(await service.createProduct(req.body, currentUser(res).sub));
+    const user = currentUser(res);
+    const result = await service.createProduct(req.body, user.sub);
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'PRODUCTO',
+        action: 'CREATE',
+        newValue: result,
+        ip: req.ip,
+    });
+    res.status(201).json(result);
 };
 
 export const update = async (req: Request, res: Response) => {
-    res.json(await service.updateProduct(String(req.params['id']), req.body));
+    const user = currentUser(res);
+    const id = String(req.params['id']);
+    const oldProduct = await service.getProduct(id);
+    const result = await service.updateProduct(id, req.body);
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'PRODUCTO',
+        action: 'UPDATE',
+        oldValue: oldProduct,
+        newValue: result,
+        ip: req.ip,
+    });
+    res.json(result);
 };
 
 export const remove = async (req: Request, res: Response) => {
-    await service.deactivateProduct(String(req.params['id']));
+    const user = currentUser(res);
+    const id = String(req.params['id']);
+    const oldProduct = await service.getProduct(id);
+    await service.deactivateProduct(id);
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'PRODUCTO',
+        action: 'DELETE',
+        oldValue: oldProduct,
+        ip: req.ip,
+    });
     res.status(204).end();
+};
+
+export const upload3DModel = async (req: Request, res: Response) => {
+    const user = currentUser(res);
+    const productId = String(req.params['id']);
+
+    if (!req.file) {
+        res.status(400).json({ message: 'No se proporcionó ningún archivo' });
+        return;
+    }
+
+    const fileUrl = await service.updateProduct3DModel(productId, req.file);
+
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'PRODUCTO',
+        action: 'UPDATE',
+        newValue: { id: productId, url_modelo_3d: fileUrl },
+        ip: req.ip,
+    });
+
+    res.json({ url_modelo_3d: fileUrl });
 };

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import type { Express } from 'express';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSupabaseMock } from './supabase-mock.js';
+import { callsOf, createSupabaseMock } from './supabase-mock.js';
 import { signTestToken } from './fixtures.js';
 
 const mock = vi.hoisted(() => ({ current: undefined as unknown as ReturnType<typeof import('./supabase-mock.js').createSupabaseMock> }));
@@ -260,17 +260,82 @@ describe('/api/products', () => {
     });
 
     it('PATCH actualiza validando la categoría nueva', async () => {
-        mock.current.enqueue({ data: product }, { data: { estado: true } }, { data: { ...product, nombre: 'N' } });
+        mock.current.enqueue(
+            { data: product }, { data: product }, { data: { estado: true } },
+            { data: { ...product, nombre: 'N' } }, { data: {} }
+        );
         const res = await request(app)
             .patch(`/api/products/${ID}`).set('Authorization', admin()).send({ nombre: 'N', id_categoria: CAT });
         expect(res.status).toBe(200);
         expect(res.body.nombre).toBe('N');
+        expect(mock.current.client.from).toHaveBeenCalledWith('AUDITLOG');
     });
 
     it('DELETE desactiva (204)', async () => {
-        mock.current.enqueue({ data: product }, { data: { ...product, estado: false } });
+        mock.current.enqueue(
+            { data: product }, { data: product }, { data: { ...product, estado: false } }, { data: {} }
+        );
         const res = await request(app).delete(`/api/products/${ID}`).set('Authorization', admin());
         expect(res.status).toBe(204);
+        expect(mock.current.client.from).toHaveBeenCalledWith('AUDITLOG');
+    });
+});
+
+describe('POST /api/products/:id/3d-model', () => {
+    const url = `/api/products/${ID}/3d-model`;
+    const product = { id_producto: ID, id_categoria: CAT, codigo_sku: 'S1', nombre: 'Guante', estado: true };
+
+    it('responde 400 cuando no se adjunta archivo', async () => {
+        const res = await request(app).post(url).set('Authorization', admin());
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ message: 'No se proporcionó ningún archivo' });
+    });
+
+    it('guarda un .glb binario como data URL', async () => {
+        mock.current.enqueue({ data: product }, { data: {} }, { data: {} });
+        const res = await request(app)
+            .post(url).set('Authorization', admin())
+            .attach('model', Buffer.from('glb'), { filename: 'modelo.glb', contentType: 'model/gltf-binary' });
+
+        expect(res.status).toBe(200);
+        expect(res.body.url_modelo_3d).toBe('data:model/gltf-binary;base64,Z2xi');
+        expect(mock.current.client.from).toHaveBeenCalledWith('AUDITLOG');
+    });
+
+    it('acepta un .gltf con MIME octet-stream', async () => {
+        mock.current.enqueue({ data: product }, { data: {} }, { data: {} });
+        const res = await request(app)
+            .post(url).set('Authorization', bodeguero())
+            .attach('model', Buffer.from('{}'), 'modelo.gltf');
+
+        expect(res.status).toBe(200);
+        expect(res.body.url_modelo_3d).toBe('data:model/gltf+json;base64,e30=');
+    });
+
+    it('rechaza extensiones distintas de .glb/.gltf', async () => {
+        const res = await request(app)
+            .post(url).set('Authorization', admin())
+            .attach('model', Buffer.from('x'), 'modelo.txt');
+
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({ message: 'Error interno del servidor' });
+    });
+
+    it('rechaza un MIME que no corresponde a un modelo 3D', async () => {
+        const res = await request(app)
+            .post(url).set('Authorization', admin())
+            .attach('model', Buffer.from('x'), { filename: 'modelo.glb', contentType: 'text/plain' });
+
+        expect(res.status).toBe(500);
+    });
+
+    it('rechaza archivos mayores a 3.5 MB con 413', async () => {
+        const res = await request(app)
+            .post(url).set('Authorization', admin())
+            .attach('model', Buffer.alloc(3.5 * 1024 * 1024 + 1), 'modelo.glb');
+
+        expect(res.status).toBe(413);
+        expect(res.body).toEqual({ message: 'El archivo excede el tamaño máximo de 3.5 MB' });
     });
 });
 
@@ -318,6 +383,34 @@ describe('/api/movements', () => {
         expect(res.status).toBe(400);
         expect(res.body).toEqual({ message: 'Referencia, identificador o valor inválido' });
     });
+
+    it.each(['AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO'] as const)(
+        'POST con %s registra la auditoría del ajuste', async (tipo) => {
+            // First: RPC call for movement registration
+            // Second: FROM call for audit logging
+            const [, audit] = mock.current.enqueue({ data: movement }, { data: {} });
+            const res = await request(app)
+                .post('/api/movements').set('Authorization', bodeguero())
+                .send({ id_producto: ID, tipo_movimiento: tipo, cantidad: 2, observacion: 'Conteo físico' });
+
+            expect(res.status).toBe(201);
+            expect(mock.current.client.from).toHaveBeenCalledWith('AUDITLOG');
+            expect(callsOf(audit!, 'insert')).toEqual([[
+                expect.objectContaining({
+                    ID_USUARIO: USER,
+                    ENTIDAD_AFECTADA: 'MOVIMIENTO_INVENTARIO',
+                    ACCION: 'CREATE',
+                    VALOR_ANTERIOR: null,
+                    VALOR_NUEVO: JSON.stringify({
+                        id_producto: ID,
+                        tipo_movimiento: tipo,
+                        cantidad: 2,
+                        justificacion: 'Conteo físico',
+                    }),
+                }),
+            ]]);
+        }
+    );
 
     it('rechaza a roles no staff (403)', async () => {
         const res = await request(app).get('/api/movements').set('Authorization', cliente());

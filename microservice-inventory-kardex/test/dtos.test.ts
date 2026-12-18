@@ -89,11 +89,62 @@ describe('movement.dto', () => {
 
     it('acepta los cuatro tipos de movimiento', () => {
         for (const tipo of ['ENTRADA', 'SALIDA', 'AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO'] as const) {
+            // ENTRADA y SALIDA funcionan sin observacion
+            if (tipo === 'ENTRADA' || tipo === 'SALIDA') {
+                expect(
+                    createMovementSchema.safeParse({ id_producto: uuid, tipo_movimiento: tipo, cantidad: 1 }).success
+                ).toBe(true);
+            } else {
+                // AJUSTE_POSITIVO y AJUSTE_NEGATIVO requieren observacion
+                expect(
+                    createMovementSchema.safeParse({ id_producto: uuid, tipo_movimiento: tipo, cantidad: 1 }).success
+                ).toBe(false);
+            }
+            // Todos funcionan con observacion
             expect(
-                createMovementSchema.safeParse({ id_producto: uuid, tipo_movimiento: tipo, cantidad: 1 })
-                    .success
+                createMovementSchema.safeParse({
+                    id_producto: uuid, tipo_movimiento: tipo, cantidad: 1, observacion: 'Motivo',
+                }).success
             ).toBe(true);
         }
+    });
+
+    it('solo exige justificación para los ajustes', () => {
+        const base = { id_producto: uuid, cantidad: 1 };
+        const sinObservacion = createMovementSchema.safeParse({ ...base, tipo_movimiento: 'AJUSTE_POSITIVO' });
+        expect(sinObservacion.success).toBe(false);
+        if (!sinObservacion.success) {
+            expect(sinObservacion.error.issues).toEqual([
+                expect.objectContaining({
+                    path: ['observacion'],
+                    message: 'Para movimientos de ajuste, se requiere una justificación obligatoria',
+                }),
+            ]);
+        }
+
+        expect(
+            createMovementSchema.safeParse({
+                ...base, tipo_movimiento: 'AJUSTE_NEGATIVO', observacion: '   ',
+            }).success
+        ).toBe(false);
+        expect(
+            createMovementSchema.safeParse({
+                ...base, tipo_movimiento: 'ENTRADA', observacion: null,
+            }).success
+        ).toBe(true);
+        expect(
+            createMovementSchema.safeParse({
+                ...base, tipo_movimiento: 'AJUSTE_POSITIVO', observacion: 'Conteo',
+            }).success
+        ).toBe(true);
+    });
+
+    it('limita la observación a 200 caracteres', () => {
+        expect(
+            createMovementSchema.safeParse({
+                id_producto: uuid, tipo_movimiento: 'SALIDA', cantidad: 1, observacion: 'a'.repeat(201),
+            }).success
+        ).toBe(false);
     });
 
     it('el kardex usa limit 500 por defecto y convierte strings', () => {
