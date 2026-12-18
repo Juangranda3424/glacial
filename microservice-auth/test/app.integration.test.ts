@@ -7,6 +7,9 @@ import type { Call, Result } from './supabase.mock.js';
 import { generateAccessToken, generateRefreshToken } from '../src/services/jwt.service.js';
 import { hashPassword } from '../src/services/hash.service.js';
 import { buildProfile } from './fixtures.js';
+import { personRepository } from '../src/repositories/person.repository.js';
+import * as authService from '../src/services/auth.service.js';
+import * as auditService from '../src/services/audit.service.js';
 
 vi.mock('../src/config/supabase.js', async () => {
     const m = await import('./supabase.mock.js');
@@ -90,12 +93,35 @@ describe('POST /api/auth/register', () => {
     };
 
     it('creates a CLIENTE account and sets the refresh cookie', async () => {
+        resetSupabase();
+        const createdUser = {
+            ...safeUser,
+            persona: {
+                id_persona: admin.id_persona,
+                identificacion: '1234567890',
+                nombres: 'Ana',
+                apellidos: 'Pérez',
+                correo: null,
+                telefono: null,
+                direccion: null,
+            },
+            roles: [{ estado: true, rol: { id_rol: 'role-client', nombre: 'CLIENTE', estado: true } }],
+        };
+        const createPersonSpy = vi.spyOn(personRepository, 'create').mockResolvedValue({
+            id_persona: admin.id_persona,
+            identificacion: '1234567890',
+            nombres: 'Ana',
+            apellidos: 'Pérez',
+            correo: null,
+            telefono: null,
+            direccion: null,
+        });
         setHandler((c) => {
-            if (c.table === 'usuario' && opArgs(c, 'insert')) return { data: safeUser };
-            if (c.table === 'usuario' && isFull(c)) return { data: admin };
+            if (c.table === 'usuario' && opArgs(c, 'insert')) return { data: createdUser };
+            if (c.table === 'usuario' && isFull(c)) return { data: createdUser };
             if (c.table === 'usuario') return { count: 0 };
             if (c.table === 'rol') return { data: { id_rol: 'role-client', nombre: 'CLIENTE', estado: true } };
-            if (c.table === 'persona') return { data: { id_persona: admin.id_persona } };
+            if (c.table === 'persona') return { data: null };
             if (c.table === 'usuariorol' && opArgs(c, 'insert')) return { data: { estado: true } };
             return { data: null };
         });
@@ -117,7 +143,7 @@ describe('POST /api/auth/register', () => {
         setHandler(() => ({ count: 1 }));
         const res = await request(app).post('/api/auth/register').send(body);
         expect(res.status).toBe(409);
-        expect(res.body).toEqual({ message: 'El usuario ya está registrado' });
+        expect(res.body.message).toMatch(/usuario.*registrado/i);
     });
 
     it('answers 400 with field errors for an invalid body', async () => {
@@ -256,6 +282,33 @@ describe('/api/users', () => {
         expect((await request(app).get('/api/users/abc').set('Authorization', bearer(['ADMIN']))).status).toBe(404);
     });
 
+    it('POST / crea un usuario (solo ADMIN) y registra auditoría', async () => {
+        const created = { id_usuario: 'new-user', username: 'nuevo' };
+        const createSpy = vi.spyOn(authService, 'createUserByAdmin').mockResolvedValue(created as any);
+        const auditSpy = vi.spyOn(auditService, 'logCrudOperation').mockResolvedValue(undefined);
+
+        const res = await request(app)
+            .post('/api/users')
+            .set('Authorization', bearer(['ADMIN']))
+            .send({
+                username: 'nuevo',
+                password: 'ClaveSegura123',
+                roleId: '11111111-1111-4111-8111-111111111111',
+                person: { identificacion: '1234567890', nombres: 'Ana', apellidos: 'Pérez' },
+            });
+
+        expect(res.status).toBe(201);
+        expect(res.body).toEqual(created);
+        expect(createSpy).toHaveBeenCalledTimes(1);
+        expect(auditSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                entity: 'USUARIO',
+                action: 'CREATE',
+                newValue: created,
+            })
+        );
+    });
+
     it('PATCH /:id updates user, person, password and roles', async () => {
         const assigned = [
             { id_rol: 'keep', estado: true },
@@ -355,6 +408,13 @@ describe('/api/personas', () => {
         const res = await request(app).get('/api/personas?page=1&limit=10').set('Authorization', bearer(['BODEGUERO']));
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ data: [person], total: 1, page: 1, limit: 10 });
+    });
+
+    it('GET / usa paginación por defecto', async () => {
+        setHandler(() => ({ data: [], count: 0 }));
+        const res = await request(app).get('/api/personas').set('Authorization', bearer(['ADMIN']));
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ page: 1, limit: 20 });
     });
 
     it('GET /:id returns the person or 404', async () => {

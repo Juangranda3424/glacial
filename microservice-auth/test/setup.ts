@@ -27,3 +27,5 @@ process.env['URL_DOMAIN'] = 'http://localhost:5173';
 process.env['SUPABASE_URL'] = 'https://test-project.supabase.co';
 process.env['SUPABASE_URL_PUBLIC'] = 'https://test-project.supabase.co';
 process.env['SUPABASE_SECRET_KEY'] = 'test-secret-key';
+process.env['PORT_AUTH'] = '3001';
+process.env['DISABLE_RATE_LIMIT'] = 'true';

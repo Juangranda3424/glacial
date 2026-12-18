@@ -9,6 +9,15 @@ export interface AccessAuditInput {
     userId?: string | null;
 }
 
+export interface CrudAuditInput {
+    userId: string;
+    entity: string;
+    action: 'CREATE' | 'UPDATE' | 'DELETE';
+    oldValue?: any;
+    newValue?: any;
+    ip?: string | null;
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -41,5 +50,25 @@ export const logAccessDenied = async (input: AccessAuditInput): Promise<void> =>
         });
     } catch (error) {
         console.error('[glacial][audit] No se pudo persistir el evento', error);
+    }
+};
+
+/**
+ * Registra operaciones CRUD en la tabla AUDITLOG.
+ */
+export const logCrudOperation = async (input: CrudAuditInput): Promise<void> => {
+    if (!input.userId || !UUID_PATTERN.test(input.userId)) return;
+
+    try {
+        await supabase.from('AUDITLOG').insert({
+            ID_USUARIO: input.userId,
+            ENTIDAD_AFECTADA: input.entity,
+            ACCION: input.action,
+            VALOR_ANTERIOR: input.oldValue ? JSON.stringify(input.oldValue) : null,
+            VALOR_NUEVO: input.newValue ? JSON.stringify(input.newValue) : null,
+            IP_ORIGEN: input.ip ?? null,
+        });
+    } catch (error) {
+        console.error('[glacial][audit] No se pudo persistir la operación CRUD', error);
     }
 };

@@ -32,7 +32,7 @@ export interface UpdateProfileInput {
 const assertUniquePerson = async (person: NewPerson) => {
     const existingIdentification = await personRepository.getByIdentification(person.identificacion);
     if (existingIdentification) {
-        throw new HttpError(409, 'La identificaci?n ingresada ya se encuentra registrada');
+        throw new HttpError(409, 'La identificación ingresada ya se encuentra registrada');
     }
 
     if (person.correo) {
@@ -43,10 +43,10 @@ const assertUniquePerson = async (person: NewPerson) => {
     }
 };
 
-/** Registro p?blico: siempre crea un CLIENTE (el rol no se recibe del frontend) */
+/** Registro público: siempre crea un CLIENTE (el rol no se recibe del frontend) */
 export const register = async ({ person, username, password }: RegisterInput) => {
     if (await userRepository.usernameExists(username)) {
-        throw new HttpError(409, 'El usuario ya est? registrado');
+        throw new HttpError(409, 'El usuario ya está registrado');
     }
     await assertUniquePerson(person);
 
@@ -69,13 +69,13 @@ export const register = async ({ person, username, password }: RegisterInput) =>
 /** Registro administrativo: el Gerente crea usuarios con rol definido */
 export const createUserByAdmin = async ({ person, username, password, roleId }: CreateUserByAdminInput) => {
     if (await userRepository.usernameExists(username)) {
-        throw new HttpError(409, 'El usuario ya est? registrado');
+        throw new HttpError(409, 'El usuario ya está registrado');
     }
     await assertUniquePerson(person);
 
     const role = await roleRepository.getById(roleId);
     if (!role || !role.estado) {
-        throw new HttpError(400, 'El rol seleccionado no es v?lido');
+        throw new HttpError(400, 'El rol seleccionado no es válido');
     }
 
     return userRepository.createFull({
