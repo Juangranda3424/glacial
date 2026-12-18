@@ -232,6 +232,8 @@ describe('endpoint wrappers', () => {
     ['authApi.register', () => authApi.register({ username: 'u', password: 'p', person: { identificacion: '1', nombres: 'A', apellidos: 'B' } }), 'POST', '/api/auth/register', { username: 'u', password: 'p', person: { identificacion: '1', nombres: 'A', apellidos: 'B' } }],
     ['authApi.createPerson', () => authApi.createPerson({ identificacion: '1', nombres: 'A', apellidos: 'B' }), 'POST', '/api/personas', { identificacion: '1', nombres: 'A', apellidos: 'B' }],
     ['authApi.updatePerson', () => authApi.updatePerson('p1', { nombres: 'Z' }), 'PATCH', '/api/personas/p1', { nombres: 'Z' }],
+    ['authApi.createUser', () => authApi.createUser({ username: 'u', password: 'p', roleId: 'r1', person: { identificacion: '1', nombres: 'A', apellidos: 'B' } }), 'POST', '/api/users', { username: 'u', password: 'p', roleId: 'r1', person: { identificacion: '1', nombres: 'A', apellidos: 'B' } }],
+    ['authApi.updateUser', () => authApi.updateUser('u1', { estado: false }), 'PATCH', '/api/users/u1', { estado: false }],
     ['inventoryApi.listProducts', () => inventoryApi.listProducts(), 'GET', '/api/products?page=1&limit=100'],
     ['inventoryApi.updateProduct', () => inventoryApi.updateProduct('p1', { estado: false }), 'PATCH', '/api/products/p1', { estado: false }],
     ['inventoryApi.listMovements', () => inventoryApi.listMovements({ page: 2 }), 'GET', '/api/movements?page=2&limit=100'],

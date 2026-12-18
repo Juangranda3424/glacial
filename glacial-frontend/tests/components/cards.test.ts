@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import Dialog from 'primevue/dialog';
 import InputNumber from 'primevue/inputnumber';
+import Select from 'primevue/select';
 import AppLogo from '@/components/AppLogo.vue';
 import KpiCard from '@/components/KpiCard.vue';
 import AbcSummaryGrid from '@/components/cards/AbcSummaryGrid.vue';
@@ -16,7 +18,7 @@ import { app } from '@/stores/app';
 import { Fail, FetchMock } from '../helpers/fetch-mock';
 import { ALL_USERS, userDto } from '../helpers/fixtures';
 import { makeClient, makeOrder, makeProduct } from '../helpers/fixtures';
-import { loginState, resetStore, textOf } from '../helpers/dom';
+import { buttonByText, loginState, resetStore, textOf, typeInto } from '../helpers/dom';
 
 beforeEach(() => {
   resetStore();
@@ -56,8 +58,13 @@ describe('AbcSummaryGrid', () => {
   it('shows the count and sold units for each class', () => {
     const wrapper = mount(AbcSummaryGrid, {
       props: {
-        classA: [makeProduct({ soldCount: 5 }), makeProduct({ id: 'p2', soldCount: 7 })],
-        classB: [makeProduct({ id: 'p3', soldCount: 4 })],
+        classA: [
+          { id_producto: 'p1', codigo_sku: 'SKU-1', nombre: 'Paleta', unidades_vendidas: 5, participacion_porcentaje: 50, clasificacion: 'A' },
+          { id_producto: 'p2', codigo_sku: 'SKU-2', nombre: 'Cono', unidades_vendidas: 7, participacion_porcentaje: 30, clasificacion: 'A' },
+        ],
+        classB: [
+          { id_producto: 'p3', codigo_sku: 'SKU-3', nombre: 'Vaso', unidades_vendidas: 4, participacion_porcentaje: 20, clasificacion: 'B' },
+        ],
         classC: [],
       },
     });
@@ -67,6 +74,23 @@ describe('AbcSummaryGrid', () => {
     expect(notes).toEqual(['12 unidades vendidas', '4 unidades vendidas', '0 unidades vendidas']);
     expect(wrapper.text()).toContain('Clase A - Alta Rotación');
     expect(wrapper.text()).toContain('Clase C - Baja Rotación');
+  });
+
+  it('shows sold units for class C when populated', () => {
+    const wrapper = mount(AbcSummaryGrid, {
+      props: {
+        classA: [],
+        classB: [],
+        classC: [
+          { id_producto: 'p4', codigo_sku: 'SKU-4', nombre: 'Vainilla', unidades_vendidas: 3, participacion_porcentaje: 10, clasificacion: 'C' },
+          { id_producto: 'p5', codigo_sku: 'SKU-5', nombre: 'Chocolate', unidades_vendidas: 2, participacion_porcentaje: 5, clasificacion: 'C' },
+        ],
+      },
+    });
+    const values = wrapper.findAll('.abc-summary-value').map((n) => n.text());
+    const notes = wrapper.findAll('.abc-summary-note').map((n) => n.text());
+    expect(values).toEqual(['0', '0', '2']);
+    expect(notes).toEqual(['0 unidades vendidas', '0 unidades vendidas', '5 unidades vendidas']);
   });
 });
 
@@ -305,6 +329,7 @@ describe('UsuariosCard', () => {
   let mock: FetchMock;
   beforeEach(() => {
     mock = new FetchMock().install();
+    mock.on('GET', '/api/roles', []);
   });
 
   it('shows a loading state then the users with role and status tags', async () => {
@@ -359,5 +384,248 @@ describe('UsuariosCard', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('No se pudo cargar la lista de usuarios.');
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('toggles user active status', async () => {
+    const user = userDto('u-active', 'CLIENTE', { estado: true }, { nombres: 'Clara', apellidos: 'Cliente' });
+    mock.on('GET', '/api/users', { data: [user], total: 1, page: 1, limit: 100 });
+    mock.on('PATCH', '/api/users/u-active', { ...user, estado: false });
+    mock.on('GET', '/api/users', { data: [{ ...user, estado: false }], total: 1, page: 1, limit: 100 });
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    const toggleButton = wrapper.find('.user-row-actions button');
+    await toggleButton.trigger('click');
+    await flushPromises();
+
+    expect(mock.callsTo('PATCH', '/api/users/u-active')).toHaveLength(1);
+  });
+
+  it('shows error when toggle user status fails', async () => {
+    const user = userDto('u-active', 'CLIENTE', { estado: true }, { nombres: 'Clara', apellidos: 'Cliente' });
+    mock.on('GET', '/api/users', { data: [user], total: 1, page: 1, limit: 100 });
+    mock.on('PATCH', '/api/users/u-active', new Fail(500, { message: 'Error al actualizar' }));
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    const toggleButton = wrapper.find('.user-row-actions button');
+    await toggleButton.trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('.p-message').exists()).toBe(true);
+    expect(wrapper.find('.p-message').text()).toContain('Error al actualizar');
+  });
+
+  it('handles loadRoles error gracefully', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', new Fail(500, { message: 'Error loading roles' }));
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog which calls loadRoles
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('builds user rows correctly with fallback initial', async () => {
+    const user = userDto('u-no-name', 'CLIENTE', {}, { nombres: '', apellidos: '', correo: '' });
+    user.username = 'user123';
+    mock.on('GET', '/api/users', { data: [user], total: 1, page: 1, limit: 100 });
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+    // Should use username as fallback
+    expect(wrapper.find('.user-row-avatar').text()).toBe('U');
+  });
+
+  it('submits create user form successfully', async () => {
+    vi.useFakeTimers();
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+    mock.on('POST', '/api/users', { ...userDto('u-new', 'GERENTE'), username: 'newuser' });
+    mock.on('GET', '/api/users', { data: [...ALL_USERS, userDto('u-new', 'GERENTE')], total: 5, page: 1, limit: 100 });
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog to render form fields
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    // Set form values directly on the component
+    const vm = wrapper.vm as { formSuccess: any; showCreate: any };
+    await typeInto(document.body.querySelector('#u-nombres')!, 'Juan');
+    await typeInto(document.body.querySelector('#u-apellidos')!, 'Perez');
+    await typeInto(document.body.querySelector('#u-identificacion')!, '1234567890');
+    await typeInto(document.body.querySelector('#u-correo')!, 'juan@example.com');
+    await typeInto(document.body.querySelector('#u-username')!, 'newuser');
+    await typeInto(document.body.querySelector('#u-password input')!, 'password123');
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'r1');
+
+    await flushPromises();
+    await buttonByText('Crear usuario').click();
+    await flushPromises();
+
+    expect(vm.formSuccess).toContain('Usuario creado correctamente.');
+    expect(mock.callsTo('POST', '/api/users')[0]!.body).toMatchObject({
+      username: 'newuser',
+      password: 'password123',
+      person: { nombres: 'Juan', apellidos: 'Perez', identificacion: '1234567890' },
+    });
+    vi.advanceTimersByTime(1000);
+    await flushPromises();
+    expect(vm.showCreate).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('shows form error when role is not selected on submit', async () => {
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog to render form fields
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    const vm = wrapper.vm as { form: any; formError: any; submitCreate: () => Promise<void> };
+    vm.form.nombres = 'Juan';
+    vm.form.apellidos = 'Perez';
+    vm.form.identificacion = '1234567890';
+    vm.form.correo = 'juan@example.com';
+    vm.form.username = 'newuser';
+    vm.form.password = 'password123';
+    // Don't set roleId
+
+    await vm.submitCreate();
+    await flushPromises();
+
+    expect(vm.formError).toContain('Selecciona un rol.');
+  });
+
+  it('shows form error when create user fails', async () => {
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+    mock.on('POST', '/api/users', new Fail(400, { message: 'Username already exists' }));
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog to render form fields
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    const vm = wrapper.vm as { form: any; formError: any; submitCreate: () => Promise<void> };
+    vm.form.nombres = 'Juan';
+    vm.form.apellidos = 'Perez';
+    vm.form.identificacion = '1234567890';
+    vm.form.correo = 'juan@example.com';
+    vm.form.username = 'newuser';
+    vm.form.password = 'password123';
+    vm.form.roleId = 'r1';
+
+    await vm.submitCreate();
+    await flushPromises();
+
+    expect(vm.formError).toContain('Username already exists');
+  });
+
+  it('closes create dialog on cancel', async () => {
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    const vm = wrapper.vm as { showCreate: any };
+    expect(vm.showCreate).toBe(true);
+    await buttonByText('Cancelar').click();
+    await flushPromises();
+    expect(vm.showCreate).toBe(false);
+
+    await wrapper.findComponent(Dialog).vm.$emit('update:visible', true);
+    await flushPromises();
+    expect(vm.showCreate).toBe(true);
+    await wrapper.findComponent(Dialog).vm.$emit('update:visible', false);
+    await flushPromises();
+    expect(vm.showCreate).toBe(false);
+  });
+
+  it('opens create dialog and loads roles if needed', async () => {
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    const vm = wrapper.vm as { openCreate: () => void; showCreate: any; roles: any };
+    vm.roles = []; // Clear roles to trigger load
+    vm.openCreate();
+    await flushPromises();
+
+    expect(vm.showCreate).toBe(true);
+    expect(vm.roles.length).toBeGreaterThan(0);
+  });
+
+  it('does not load roles if already loaded when opening create dialog', async () => {
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    const vm = wrapper.vm as { openCreate: () => void; showCreate: any; roles: any };
+    const initialRolesLength = vm.roles.length;
+    vm.openCreate();
+    await flushPromises();
+
+    expect(vm.showCreate).toBe(true);
+    expect(vm.roles.length).toBe(initialRolesLength); // Should not reload
+  });
+
+  it('trims and lowercases email on submit', async () => {
+    vi.useFakeTimers();
+    mock.on('GET', '/api/users', { data: ALL_USERS, total: 4, page: 1, limit: 100 });
+    mock.on('GET', '/api/roles', [{ id_rol: 'r1', nombre: 'GERENTE', descripcion: 'Gerente', estado: true }]);
+    mock.on('POST', '/api/users', { ...userDto('u-new', 'GERENTE'), username: 'newuser' });
+    mock.on('GET', '/api/users', { data: [...ALL_USERS, userDto('u-new', 'GERENTE')], total: 5, page: 1, limit: 100 });
+
+    const wrapper = mount(UsuariosCard);
+    await flushPromises();
+
+    // Open create dialog
+    const createButton = wrapper.findAll('button').find((b) => b.text().includes('Nuevo usuario'))!;
+    await createButton.trigger('click');
+    await flushPromises();
+
+    await typeInto(document.body.querySelector('#u-nombres')!, 'Juan');
+    await typeInto(document.body.querySelector('#u-apellidos')!, 'Perez');
+    await typeInto(document.body.querySelector('#u-identificacion')!, '1234567890');
+    await typeInto(document.body.querySelector('#u-correo')!, '  JUAN@EXAMPLE.COM  ');
+    await typeInto(document.body.querySelector('#u-username')!, 'newuser');
+    await typeInto(document.body.querySelector('#u-password input')!, 'password123');
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'r1');
+    await buttonByText('Crear usuario').click();
+    await flushPromises();
+
+    const call = mock.callsTo('POST', '/api/users')[0];
+    expect(call.body.person.correo).toBe('juan@example.com');
+    vi.useRealTimers();
   });
 });

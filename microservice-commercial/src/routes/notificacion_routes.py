@@ -22,6 +22,16 @@ async def list(
     return await list_notificaciones(page=page, limit=limit, id_usuario=id_usuario, payload=payload)
 
 
+@router.post(
+    "/enviar-recordatorios",
+    summary="Enviar recordatorios automáticos de recompra",
+    description="Envía recordatorios cuando hoy >= FEA - 3 días, con productos recurrentes y enlace al carrito. Rebotes se aíslan y los fallos temporales se reintentan hasta 3 veces. Requiere rol ADMIN.",
+    dependencies=[Depends(has_role(['ADMIN']))]
+)
+async def enviar_recordatorios_manual():
+    return await enviar_recordatorios()
+
+
 @router.get(
     "/{id}",
     summary="Obtener notificación por ID",

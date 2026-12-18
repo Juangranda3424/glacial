@@ -24,13 +24,22 @@
 
     <div class="viewer-grid">
       <div class="viewer-stage">
-        <template v-if="!arMode">
-          <Viewer3D :color="product.color" :shape="shape" @ready="modelReady = true" />
-          <div v-if="!modelReady" class="viewer-loader">
+        <Viewer3D
+          v-show="!arMode"
+          ref="viewerRef"
+          :color="product.color"
+          :shape="shape"
+          :model-url="product.modelUrl"
+          @ready="modelReady = true"
+          @load-error="onModelError"
+        />
+
+        <template v-if="hasModel">
+          <div v-if="!modelReady && !arMode" class="viewer-loader">
             <ProgressSpinner style="width: 2.5rem; height: 2.5rem" stroke-width="4" />
             <span>Cargando modelo 3D...</span>
           </div>
-          <div class="viewer-hint">
+          <div v-if="!arMode && !modelError" class="viewer-hint">
             <div>
               <i class="pi pi-refresh"></i>
               <span>Arrastra para rotar 360°</span>
@@ -40,23 +49,38 @@
               <span>Scroll para zoom</span>
             </div>
           </div>
+          <p v-if="modelError" class="model-error">
+            No se pudo cargar el archivo 3D ({{ modelError }}). Se muestra un modelo de respaldo.
+          </p>
         </template>
 
-        <div v-else class="ar-mode">
+        <div v-else class="photo-fallback">
+          <img :src="product.image" :alt="product.name" />
+          <p class="photo-caption">
+            <i class="pi pi-image"></i>
+            Sin modelo 3D disponible: foto del producto
+          </p>
+          <p class="photo-description">
+            {{ product.category }} · {{ product.flavor }} · {{ product.size }}. Lote {{ product.batch }}.
+          </p>
+        </div>
+
+        <div v-if="arMode" class="ar-mode">
           <div class="ar-rings">
             <div class="ar-pulse"></div>
             <div class="ar-icon">
               <i class="pi pi-mobile"></i>
             </div>
           </div>
-          <p class="ar-text">
-            Apunta tu cámara al espacio real para colocar el producto en Realidad Aumentada
+          <p v-if="arError" class="ar-text ar-text-error">{{ arError }}</p>
+          <p v-else class="ar-text">
+            La sesión de realidad aumentada está activa. Apunta la cámara al espacio real y
+            coloca el producto frente a ti.
           </p>
-          <Button severity="secondary" outlined @click="toggleAr">
+          <Button severity="secondary" outlined @click="endAr">
             <i class="pi pi-box"></i>
             <span>Volver a 3D</span>
           </Button>
-          <p class="ar-note">Modo RA simulado (prototipo)</p>
         </div>
       </div>
 
@@ -95,10 +119,16 @@
         </div>
 
         <div class="viewer-sidebar-block viewer-actions">
-          <Button @click="toggleAr">
+          <Button :disabled="!hasModel || !arSupported" @click="startAr">
             <i class="pi pi-mobile"></i>
-            <span>{{ arMode ? 'Volver a 3D' : 'Ver en RA (Espacio Real)' }}</span>
+            <span>{{ arSupported ? 'Ver en RA (Espacio Real)' : 'RA no disponible' }}</span>
           </Button>
+          <p v-if="!arSupported" class="ar-fallback">
+            Tu dispositivo no admite RA. Puedes girar el modelo 3D o ver la foto del producto.
+          </p>
+          <p v-else-if="!hasModel" class="ar-fallback">
+            Este producto no tiene modelo 3D; solo hay foto y descripción.
+          </p>
           <Button v-if="showAddToCart" severity="success" @click="addToCart">
             <i class="pi pi-shopping-cart"></i>
             <span>Agregar al borrador</span>
@@ -110,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import Dialog from 'primevue/dialog';
 import Button from 'primevue/button';
 import ProgressSpinner from 'primevue/progressspinner';
@@ -132,12 +162,28 @@ const emit = defineEmits<{
 
 const visible = ref(true);
 const arMode = ref(false);
+const arSupported = ref(false);
+const arError = ref('');
 const modelReady = ref(false);
+const modelError = ref('');
+const viewerRef = ref<InstanceType<typeof Viewer3D> | null>(null);
+
+const hasModel = computed(() => Boolean(props.product.modelUrl));
 
 const shape = computed<'tub' | 'cone' | 'bar'>(() => {
   if (props.product.category === 'Conos') return 'cone';
   if (props.product.category === 'Litros' || props.product.category === 'Vasos') return 'tub';
   return 'bar';
+});
+
+onMounted(async () => {
+  const xr = (navigator as { xr?: { isSessionSupported(mode: string): Promise<boolean> } }).xr;
+  if (!xr?.isSessionSupported) return;
+  try {
+    arSupported.value = await xr.isSessionSupported('immersive-ar');
+  } catch {
+    arSupported.value = false;
+  }
 });
 
 function onVisibleChange(value: boolean) {
@@ -150,19 +196,34 @@ function close() {
   emit('close');
 }
 
-function toggleAr() {
-  arMode.value = !arMode.value;
-  if (!arMode.value) modelReady.value = false;
+function onModelError(message: string) {
+  modelError.value = message;
+}
+
+async function startAr() {
+  arError.value = '';
+  arMode.value = true;
+  try {
+    const viewer = viewerRef.value;
+    const iniciada = typeof viewer?.startAR === 'function' ? await viewer.startAR() : false;
+    if (!iniciada) {
+      arError.value = 'No se pudo iniciar la sesión de RA. Revisa los permisos de cámara.';
+    }
+  } catch (error) {
+    arError.value = error instanceof Error ? error.message : 'No se pudo iniciar la sesión de RA.';
+  }
+}
+
+async function endAr() {
+  const viewer = viewerRef.value;
+  if (typeof viewer?.endAR === 'function') await viewer.endAR();
+  arMode.value = false;
 }
 
 function addToCart() {
   emit('addToCart', props.product.id);
   close();
 }
-
-watch(arMode, (value) => {
-  if (value) modelReady.value = true;
-});
 </script>
 
 <style scoped>
@@ -229,6 +290,16 @@ watch(arMode, (value) => {
   pointer-events: none;
 }
 
+.model-error {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--red-700);
+}
+
 .viewer-hint {
   position: absolute;
   left: 1rem;
@@ -244,6 +315,43 @@ watch(arMode, (value) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.photo-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: linear-gradient(180deg, var(--frost-50), #fff);
+}
+
+.photo-fallback img {
+  max-height: 260px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.photo-caption {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ice-700);
+}
+
+.photo-description {
+  margin: 0;
+  max-width: 28rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--frost-500);
 }
 
 .viewer-sidebar {
@@ -297,7 +405,16 @@ watch(arMode, (value) => {
   justify-content: center;
 }
 
+.ar-fallback {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--frost-500);
+}
+
 .ar-mode {
+  position: absolute;
+  inset: 0;
   display: flex;
   height: 100%;
   flex-direction: column;
@@ -339,9 +456,8 @@ watch(arMode, (value) => {
   color: var(--ice-100);
 }
 
-.ar-note {
-  font-size: 0.7rem;
-  color: rgba(125, 211, 252, 0.65);
+.ar-text-error {
+  color: #fecaca;
 }
 
 /* ------------------------------------------------------------------ */

@@ -8,16 +8,18 @@ export const tracker = {
   scenes: [] as FakeObject[],
   meshes: [] as FakeObject[],
   disposed: { geometry: 0, material: 0 },
+  boxSize: [2, 2, 2] as [number, number, number],
   reset() {
     this.renderers = [];
     this.controls = [];
     this.scenes = [];
     this.meshes = [];
     this.disposed = { geometry: 0, material: 0 };
+    this.boxSize = [2, 2, 2];
   },
 };
 
-class Vec {
+export class Vec {
   x = 0;
   y = 0;
   z = 0;
@@ -26,11 +28,31 @@ class Vec {
     this.y = y;
     this.z = z;
   }
+  setScalar(value: number) {
+    this.set(value, value, value);
+  }
+}
+
+export class FakeVector3 extends Vec {}
+
+export class FakeBox3 {
+  setFromObject() {
+    return this;
+  }
+  getSize(target: Vec) {
+    target.set(...tracker.boxSize);
+    return target;
+  }
+  getCenter(target: Vec) {
+    return target;
+  }
 }
 
 export class FakeObject {
   position = new Vec();
   rotation = new Vec();
+  scale = new Vec();
+  visible = true;
   children: FakeObject[] = [];
   geometry?: { dispose: () => void };
   material?: { dispose: () => void };
@@ -69,6 +91,17 @@ class FakeMaterial {
 
 export class FakeRenderer {
   domElement = document.createElement('canvas');
+  xr = {
+    enabled: false,
+    referenceSpace: '',
+    session: null as unknown,
+    setReferenceSpaceType(type: string) {
+      this.referenceSpace = type;
+    },
+    async setSession(session: unknown) {
+      this.session = session;
+    },
+  };
   shadowMap = { enabled: false, type: 0 };
   size: [number, number] | null = null;
   rendered = 0;
@@ -158,6 +191,8 @@ export const threeMock = {
   Group: FakeObject,
   Mesh: FakeMesh,
   Clock: FakeClock,
+  Box3: FakeBox3,
+  Vector3: FakeVector3,
   AmbientLight: FakeObject,
   DirectionalLight: FakeObject,
   CylinderGeometry: FakeGeometry,

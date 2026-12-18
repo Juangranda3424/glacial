@@ -36,6 +36,22 @@ async def test_get_perfil_by_usuario_404(monkeypatch):
     assert error.value.status == 404
 
 
+async def test_get_perfil_ok(monkeypatch):
+    perfil = build_perfil()
+    monkeypatch.setattr(f"{REPO}.get_by_id", AsyncMock(return_value=perfil))
+
+    assert await perfil_consumo_service.get_perfil(str(perfil.id_perfil)) == perfil
+
+
+async def test_get_perfil_by_usuario_ok(monkeypatch):
+    perfil = build_perfil()
+    get_mock = AsyncMock(return_value=perfil)
+    monkeypatch.setattr(f"{REPO}.get_by_usuario", get_mock)
+
+    assert await perfil_consumo_service.get_perfil_by_usuario(perfil.id_usuario) == perfil
+    get_mock.assert_awaited_once_with(str(perfil.id_usuario))
+
+
 async def test_list_perfiles_pasa_paginacion(monkeypatch):
     page = Page(data=[], total=0, page=1, limit=10)
     list_mock = AsyncMock(return_value=page)

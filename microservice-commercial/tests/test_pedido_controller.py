@@ -87,7 +87,9 @@ async def test_bodeguero_requiere_indicar_el_estado(monkeypatch):
 async def test_cliente_confirma_su_propio_pedido(monkeypatch):
     cliente = str(uuid4())
     pedido = build_pedido(cliente)
-    update = mock_service(monkeypatch, pedido)
+    mock_service(monkeypatch, pedido)
+    confirmar = AsyncMock(return_value=pedido)
+    monkeypatch.setattr(f"{SERVICE}.confirmar_pedido", confirmar)
 
     await pedido_controller.update_pedido(
         str(uuid4()),
@@ -95,9 +97,9 @@ async def test_cliente_confirma_su_propio_pedido(monkeypatch):
         build_payload(["CLIENTE"], sub=cliente),
     )
 
-    _, enviado = update.await_args.args
-    assert enviado.estado_pedido == "confirmado"
-    assert enviado.total == 12.5
+    confirmar.assert_awaited_once()
+    args = confirmar.await_args.args
+    assert args[1] == 12.5
 
 
 async def test_cliente_no_modifica_pedido_ajeno(monkeypatch):

@@ -811,9 +811,9 @@ import {
   updateReplenishmentStatus,
   updateSupplier,
 } from '@/stores/app';
+import type { InventoryMovementType } from '@/lib/api';
 import type {
   ABCClass,
-  InventoryMovementType,
   KardexMovement,
   MovementType,
   Product,
@@ -926,7 +926,7 @@ function hasActiveReplenishment(productId: string) {
 }
 
 function criticalStatusLabel(product: Product) {
-  if (hasActiveReplenishment(product.id)) return 'En tr?nsito';
+  if (hasActiveReplenishment(product.id)) return 'En tránsito';
   return `Faltan ${Math.max(0, product.reorderPoint - product.stock)} u.`;
 }
 

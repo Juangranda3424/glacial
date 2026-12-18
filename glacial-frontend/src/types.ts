@@ -39,6 +39,7 @@ export interface Product {
   abcClass: ABCClass;
   isActive: boolean;
   has3DModel: boolean;
+  modelUrl: string | null;
 }
 
 export interface KardexMovement {

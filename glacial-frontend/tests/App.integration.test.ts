@@ -57,7 +57,7 @@ describe('App (integration)', () => {
 
   it.each([
     ['bodeguero', 'Stock Total'],
-    ['vendedor', 'Sugerencias de Recompra'],
+    ['vendedor', 'Sugerencias de recompra'],
     ['gerente', 'Gerencia de Operaciones'],
     ['cliente', 'Catálogo 3D / RA'],
   ] as const)('renders the %s dashboard inside the app shell', async (role, marker) => {
@@ -128,6 +128,16 @@ describe('App (integration)', () => {
   });
 
   it('boots from the refresh cookie and renders the manager dashboard', async () => {
+    // Mock abc-rotation for GerenteView
+    mock.on('GET', '/api/abc-rotation', {
+      data: {
+        productos: [],
+        resumen: { A: 0, B: 0, C: 0 },
+      },
+    });
+    // Mock roles for UsuariosCard
+    mock.on('GET', '/api/roles', []);
+
     const wrapper = mountApp();
     expect(wrapper.find('.boot-screen').exists()).toBe(true);
 
@@ -142,7 +152,7 @@ describe('App (integration)', () => {
     await vi.waitFor(() => expect(app.products.length).toBe(3));
   });
 
-  it('usa el tablero por defecto cuando el rol no tiene navegaci?n visible', async () => {
+  it('usa el tablero por defecto cuando el rol no tiene navegación visible', async () => {
     app.authReady = true;
     app.session = { access_token: 'token' } as never;
     app.user = { id: 'u-1', username: 'ana' } as never;
@@ -162,7 +172,7 @@ describe('App (integration)', () => {
     expect(wrapper.find('.main-content').text()).toContain('Catálogo 3D / RA');
   });
 
-  it('bodeguero puede abrir di?logos principales', async () => {
+  it('bodeguero puede abrir diálogos principales', async () => {
     app.authReady = true;
     loginState('bodeguero', 'Ana Torres');
     const wrapper = mountApp();

@@ -193,14 +193,14 @@ class PerfilConsumoService:
 
             nombre = cliente.get('nombre') or id_cliente
             mensaje = (
-                f"Sugerencia de recompra: {nombre} compra cada {fc:.0f} d?as. "
-                f"?ltima compra: {ultima_compra.isoformat()}. "
+                f"Sugerencia de recompra: {nombre} compra cada {fc:.0f} días. "
+                f"Última compra: {ultima_compra.isoformat()}. "
                 f"Fecha estimada de agotamiento: {fea.isoformat()}."
             )
             if dias_para_agotarse < 0:
-                mensaje += f" (vencida hace {abs(dias_para_agotarse)} d?as)"
+                mensaje += f" (vencida hace {abs(dias_para_agotarse)} días)"
             else:
-                mensaje += f" (en {dias_para_agotarse} d?as)"
+                mensaje += f" (en {dias_para_agotarse} días)"
 
             for destinatario_id in destinatarios:
                 await notificacion_repository.create(NotificacionRecompraCreate(

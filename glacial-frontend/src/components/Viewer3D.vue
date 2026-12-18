@@ -10,9 +10,24 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 const props = defineProps<{
   color: string;
   shape: 'tub' | 'cone' | 'bar';
+  modelUrl?: string | null;
 }>();
 
-const emit = defineEmits<{ ready: [] }>();
+const emit = defineEmits<{
+  ready: [];
+  loadError: [message: string];
+}>();
+
+/** Superficie mínima de WebXR que necesitamos, sin depender de tipos globales opcionales. */
+interface XRLikeSession extends EventTarget {
+  end(): Promise<void>;
+}
+interface XRLikeNavigator {
+  xr?: {
+    isSessionSupported(mode: string): Promise<boolean>;
+    requestSession(mode: string, init?: Record<string, unknown>): Promise<XRLikeSession>;
+  };
+}
 
 const container = ref<HTMLDivElement | null>(null);
 
@@ -21,10 +36,13 @@ let scene: THREE.Scene | null = null;
 let camera: THREE.PerspectiveCamera | null = null;
 let controls: OrbitControls | null = null;
 let floatGroup: THREE.Group | null = null;
+let shadowPlane: THREE.Mesh | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let animationId = 0;
 let disposed = false;
 let readyEmitted = false;
+let realModelReady = !props.modelUrl;
+let arSession: XRLikeSession | null = null;
 const clock = new THREE.Clock();
 
 function physical(color: string, overrides: Partial<THREE.MeshPhysicalMaterialParameters> = {}) {
@@ -153,6 +171,40 @@ function rebuildModel() {
   floatGroup = new THREE.Group();
   floatGroup.add(buildModel());
   scene.add(floatGroup);
+  realModelReady = true;
+}
+
+/** Centra y escala un modelo real para que quepa en el visor. */
+function fitModel(object: THREE.Object3D): void {
+  const box = new THREE.Box3().setFromObject(object);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDimension = Math.max(size.x, size.y, size.z);
+  if (maxDimension <= 0) return;
+  const scale = 2.6 / maxDimension;
+  object.scale.setScalar(scale);
+  object.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+}
+
+/** Carga un `.glb`/`.gltf` real. Si falla, mantiene la geometría procedural como respaldo. */
+async function loadRealModel(url: string) {
+  try {
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync(url);
+    /* v8 ignore next -- @preserve */
+    if (disposed || !scene) return;
+    scene.remove(floatGroup!);
+    disposeObject(floatGroup!);
+    floatGroup = new THREE.Group();
+    floatGroup.add(gltf.scene);
+    fitModel(gltf.scene);
+    scene.add(floatGroup);
+  } catch (error) {
+    emit('loadError', error instanceof Error ? error.message : 'No se pudo cargar el modelo 3D');
+    rebuildModel();
+  } finally {
+    realModelReady = true;
+  }
 }
 
 function resize() {
@@ -174,7 +226,7 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   /* v8 ignore else -- @preserve */
-  if (floatGroup) {
+  if (floatGroup && !arSession) {
     floatGroup.position.y = Math.sin(elapsed * 1.5) * 0.1;
     floatGroup.rotation.y += delta * 0.18;
   }
@@ -182,9 +234,57 @@ function animate() {
   controls?.update();
   renderer.render(scene, camera);
 
-  if (!readyEmitted) {
+  if (!readyEmitted && realModelReady) {
     readyEmitted = true;
     emit('ready');
+  }
+}
+
+function restoreFromAr() {
+  arSession = null;
+  if (shadowPlane) shadowPlane.visible = true;
+  floatGroup?.position.set(0, 0, 0);
+  floatGroup?.rotation.set(0, 0, 0);
+  floatGroup?.scale.setScalar(1);
+  if (renderer) renderer.xr.enabled = false;
+}
+
+async function isARSupported(): Promise<boolean> {
+  const xr = (navigator as unknown as XRLikeNavigator).xr;
+  if (!xr?.isSessionSupported) return false;
+  try {
+    return await xr.isSessionSupported('immersive-ar');
+  } catch {
+    return false;
+  }
+}
+
+/** Inicia una sesión de RA real (WebXR). Debe llamarse desde un gesto del usuario. */
+async function startAR(): Promise<boolean> {
+  const xr = (navigator as unknown as XRLikeNavigator).xr;
+  /* v8 ignore next -- @preserve */
+  if (!renderer || !xr?.requestSession || arSession) return false;
+  const session = await xr.requestSession('immersive-ar', {
+    optionalFeatures: ['hit-test', 'dom-overlay'],
+  });
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session as unknown as Parameters<typeof renderer.xr.setSession>[0]);
+  arSession = session;
+  session.addEventListener('end', restoreFromAr);
+  /* v8 ignore else -- @preserve */
+  if (shadowPlane) shadowPlane.visible = false;
+  floatGroup?.position.set(0, -0.4, -1.2);
+  floatGroup?.scale.setScalar(0.35);
+  return true;
+}
+
+async function endAR(): Promise<void> {
+  if (!arSession) return;
+  try {
+    await arSession.end();
+  } finally {
+    restoreFromAr();
   }
 }
 
@@ -226,7 +326,7 @@ onMounted(() => {
   fillLight.position.set(-5, 3, -5);
   scene.add(fillLight);
 
-  const shadowPlane = new THREE.Mesh(
+  shadowPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(12, 12),
     new THREE.ShadowMaterial({ color: 0x0f172a, opacity: 0.22 }),
   );
@@ -246,6 +346,7 @@ onMounted(() => {
   controls.target.set(0, 0, 0);
 
   rebuildModel();
+  if (props.modelUrl) void loadRealModel(props.modelUrl);
   resize();
 
   resizeObserver = new ResizeObserver(resize);
@@ -271,12 +372,18 @@ onBeforeUnmount(() => {
   renderer = null;
   controls = null;
   floatGroup = null;
+  shadowPlane = null;
 });
 
 watch(
-  () => [props.color, props.shape],
-  () => rebuildModel(),
+  () => [props.color, props.shape, props.modelUrl] as const,
+  ([, , url]) => {
+    if (url) void loadRealModel(url);
+    else rebuildModel();
+  },
 );
+
+defineExpose({ isARSupported, startAR, endAR });
 </script>
 
 <style scoped>

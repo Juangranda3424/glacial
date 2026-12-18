@@ -8,6 +8,8 @@ from src.middlewares.audit import log_access_denied
 
 
 def _audit_context(request: Request):
+    if request is None:
+        return {"method": None, "path": None, "ip": None}
     ip = request.client.host if request.client else None
     return {
         "method": request.method,

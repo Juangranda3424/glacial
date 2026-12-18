@@ -361,6 +361,7 @@ function mapProduct(dto: ProductDto, previous?: Product): Product {
     abcClass: (dto.clasificacion_abc ?? previous?.abcClass ?? 'C') as Product['abcClass'],
     isActive: dto.estado,
     has3DModel: Boolean(dto.url_modelo_3d),
+    modelUrl: dto.url_modelo_3d ?? null,
   };
 }
 
@@ -569,13 +570,11 @@ async function loadClients() {
     /* v8 ignore next 2 */
     if (users.length === 0) await loadUsers();
 
-    if (currentRole === 'gerente' || currentRole === 'vendedor') {
-      try {
-        const page = await commercialApi.listConsumptionProfiles();
-        consumptionProfiles = page.data;
-      } catch {
-        consumptionProfiles = [];
-      }
+    try {
+      const page = await commercialApi.listConsumptionProfiles();
+      consumptionProfiles = page.data;
+    } catch {
+      consumptionProfiles = [];
     }
 
     clientProfileActivity.clear();

@@ -9,7 +9,7 @@
       </div>
       <p class="abc-summary-value text-ice">{{ classA.length }}</p>
       <p class="abc-summary-note">
-        {{ classA.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
+        {{ classA.reduce((sum, p) => sum + p.unidades_vendidas, 0) }} unidades vendidas
       </p>
     </div>
 
@@ -22,7 +22,7 @@
       </div>
       <p class="abc-summary-value text-amber">{{ classB.length }}</p>
       <p class="abc-summary-note">
-        {{ classB.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
+        {{ classB.reduce((sum, p) => sum + p.unidades_vendidas, 0) }} unidades vendidas
       </p>
     </div>
 
@@ -35,19 +35,26 @@
       </div>
       <p class="abc-summary-value text-frost">{{ classC.length }}</p>
       <p class="abc-summary-note">
-        {{ classC.reduce((sum, p) => sum + p.soldCount, 0) }} unidades vendidas
+        {{ classC.reduce((sum, p) => sum + p.unidades_vendidas, 0) }} unidades vendidas
       </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { Product } from '@/types';
+interface ABCProduct {
+  id_producto: string;
+  codigo_sku: string;
+  nombre: string;
+  unidades_vendidas: number;
+  participacion_porcentaje: number;
+  clasificacion: string;
+}
 
 defineProps<{
-  classA: Product[];
-  classB: Product[];
-  classC: Product[];
+  classA: ABCProduct[];
+  classB: ABCProduct[];
+  classC: ABCProduct[];
 }>();
 </script>
 

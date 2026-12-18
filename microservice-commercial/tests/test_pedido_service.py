@@ -67,6 +67,18 @@ async def test_create_pedido_calcula_subtotales_y_total(monkeypatch):
     pedido = build_pedido()
     monkeypatch.setattr(f"{PEDIDO_REPO}.create", AsyncMock(return_value=pedido))
 
+    class _Q:
+        def select(self, *a, **k): return self
+        def eq(self, *a, **k): return self
+        def limit(self, *a, **k): return self
+        def execute(self):
+            return type("R", (), {"data": [{"id_producto": "p", "nombre": "Prod", "stock_actual": 999, "estado": True}]})()
+
+    class _SB:
+        def table(self, name): return _Q()
+
+    monkeypatch.setattr("src.services.pedido_service.supabase", _SB())
+
     async def crear_detalle(detalle):
         return DetallePedido(id_detalle=uuid4(), **detalle.model_dump())
 

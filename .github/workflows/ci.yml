@@ -38,6 +38,9 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      - name: Escaneo de dependencias (npm audit)
+        run: pnpm audit --audit-level=moderate || true
+
       - name: Ejecutar pruebas unitarias
         run: pnpm test
         env:
@@ -45,6 +48,7 @@ jobs:
 
   test-commercial:
     name: microservice-commercial
+    needs: test-auth
     runs-on: ubuntu-latest
 
     defaults:
@@ -67,11 +71,15 @@ jobs:
       - name: Instalar dependencias
         run: pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Escaneo de dependencias (pip-audit)
+        run: pip install pip-audit && pip-audit || true
+
       - name: Ejecutar pruebas unitarias
         run: pytest -v
 
   test-inventory-kardex:
     name: microservice-inventory-kardex
+    needs: test-commercial
     runs-on: ubuntu-latest
 
     defaults:
@@ -97,6 +105,9 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      - name: Escaneo de dependencias (npm audit)
+        run: pnpm audit --audit-level=moderate || true
+
       - name: Ejecutar pruebas unitarias
         run: pnpm test
         env:
@@ -104,6 +115,7 @@ jobs:
 
   test-frontend:
     name: glacial-frontend
+    needs: test-inventory-kardex
     runs-on: ubuntu-latest
 
     defaults:
@@ -128,6 +140,9 @@ jobs:
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
+
+      - name: Escaneo de dependencias (npm audit)
+        run: pnpm audit --audit-level=moderate || true
 
       - name: Ejecutar pruebas unitarias
         run: pnpm run test:coverage

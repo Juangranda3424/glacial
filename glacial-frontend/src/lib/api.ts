@@ -510,6 +510,24 @@ export const commercialApi = {
       method: 'PATCH',
       body: payload,
     }),
+
+  getABCRotation: (fechaInicio: string, fechaFin: string) =>
+    request<{
+      periodo_inicio: string;
+      periodo_fin: string;
+      total_unidades_vendidas: number;
+      productos: Array<{
+        id_producto: string;
+        codigo_sku: string;
+        nombre: string;
+        unidades_vendidas: number;
+        participacion_porcentaje: number;
+        clasificacion: string;
+      }>;
+      resumen: { A: number; B: number; C: number };
+    }>('commercial', '/api/abc-rotation', {
+      query: { fecha_inicio: fechaInicio, fecha_fin: fechaFin },
+    }),
 };
 
 export function apiErrorMessage(error: unknown, fallback: string): string {

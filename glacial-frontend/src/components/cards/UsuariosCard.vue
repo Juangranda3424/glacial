@@ -2,7 +2,7 @@
   <div class="card">
     <div class="card-header">
       <i class="pi pi-users"></i>
-      <h3 class="card-title">Gesti?n de usuarios</h3>
+      <h3 class="card-title">Gestión de usuarios</h3>
       <Button size="small" style="margin-left:auto" @click="openCreate">
         <i class="pi pi-plus"></i>
         <span>Nuevo usuario</span>
@@ -79,7 +79,7 @@
 
         <div class="form-grid">
           <div>
-            <label class="field-label" for="u-identificacion">C?dula/RUC</label>
+            <label class="field-label" for="u-identificacion">Cédula/RUC</label>
             <InputText id="u-identificacion" v-model="form.identificacion" class="w-full" minlength="5" maxlength="20" required />
           </div>
           <div>
@@ -94,7 +94,7 @@
             <InputText id="u-username" v-model="form.username" class="w-full" minlength="3" maxlength="50" required />
           </div>
           <div>
-            <label class="field-label" for="u-password">Contrase?a inicial</label>
+            <label class="field-label" for="u-password">Contraseña inicial</label>
             <Password id="u-password" v-model="form.password" :feedback="false" toggle-mask class="w-full" input-class="w-full" :minlength="8" required />
           </div>
         </div>

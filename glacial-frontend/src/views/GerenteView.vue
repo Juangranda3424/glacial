@@ -119,60 +119,76 @@
                     option-label="label"
                     option-value="value"
                     class="abc-range"
+                    :disabled="loadingABC"
                   />
                 </div>
 
                 <div class="card-body">
-                  <div class="abc-bar">
-                    <div
-                      class="abc-segment a"
-                      :style="{ width: pct(classA.length) }"
-                    >
-                      A ({{ classA.length }})
-                    </div>
-                    <div
-                      class="abc-segment b"
-                      :style="{ width: pct(classB.length) }"
-                    >
-                      B ({{ classB.length }})
-                    </div>
-                    <div
-                      class="abc-segment c"
-                      :style="{ width: pct(classC.length) }"
-                    >
-                      C ({{ classC.length }})
-                    </div>
+                  <div v-if="loadingABC" class="abc-loading">
+                    <i class="pi pi-spinner pi-spin"></i>
+                    <p>Cargando datos de rotación...</p>
                   </div>
-
-                  <div class="abc-list">
-                    <div
-                      v-for="product in sortedByRotation"
-                      :key="product.id"
-                      class="abc-row"
-                    >
-                      <div class="abc-name">
-                        <p class="truncate">{{ product.name }}</p>
-                        <p>{{ product.sku }}</p>
+                  <div v-else-if="!abcRotationData || !abcRotationData.productos || abcRotationData.productos.length === 0" class="abc-empty">
+                    <i class="pi pi-info-circle"></i>
+                    <p>No hay datos de comercialización para el periodo seleccionado</p>
+                  </div>
+                  <template v-else>
+                    <div class="abc-bar">
+                      <div
+                        class="abc-segment a"
+                        :style="{ width: pct(classA.length) }"
+                      >
+                        A ({{ classA.length }})
                       </div>
-                      <div class="abc-track-wrap">
-                        <div class="abc-track">
-                          <div
-                            class="abc-fill"
-                            :class="product.abcClass.toLowerCase()"
-                            :style="{ width: barWidth(product.soldCount) }"
-                          ></div>
-                          <div class="abc-track-labels">
-                            <span>Clase {{ product.abcClass }}</span>
-                            <span>{{ product.soldCount }} u.</span>
+                      <div
+                        class="abc-segment b"
+                        :style="{ width: pct(classB.length) }"
+                      >
+                        B ({{ classB.length }})
+                      </div>
+                      <div
+                        class="abc-segment c"
+                        :style="{ width: pct(classC.length) }"
+                      >
+                        C ({{ classC.length }})
+                      </div>
+                    </div>
+
+                    <div class="abc-list">
+                      <div
+                        v-for="product in sortedByRotation"
+                        :key="product.id_producto"
+                        class="abc-row"
+                      >
+                        <div class="abc-name">
+                          <p class="truncate">{{ product.nombre }}</p>
+                          <p>{{ product.codigo_sku }}</p>
+                        </div>
+                        <div class="abc-track-wrap">
+                          <div class="abc-track">
+                            <div
+                              class="abc-fill"
+                              :class="product.clasificacion.toLowerCase()"
+                              :style="{ width: barWidth(product.unidades_vendidas) }"
+                            ></div>
+                            <div class="abc-track-labels">
+                              <span>Clase {{ product.clasificacion }}</span>
+                              <span>{{ product.unidades_vendidas }} u. ({{ product.participacion_porcentaje }}%)</span>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </template>
                 </div>
               </div>
 
-              <AbcSummaryGrid :class-a="classA" :class-b="classB" :class-c="classC" />
+              <AbcSummaryGrid
+                v-if="abcRotationData"
+                :class-a="classA"
+                :class-b="classB"
+                :class-c="classC"
+              />
             </div>
           </TabPanel>
 
@@ -374,7 +390,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import Select from 'primevue/select';
 import Tabs from 'primevue/tabs';
@@ -394,6 +410,7 @@ import {
   updateReplenishmentStatus,
 } from '@/stores/app';
 import type { OrderStatus, ReplenishmentStatus } from '@/types';
+import { commercialApi } from '@/lib/api';
 
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
@@ -406,10 +423,24 @@ const dateOptions = [
   { label: 'Últimos 90 días', value: '90' },
 ];
 
-const classA = computed(() => app.products.filter((p) => p.abcClass === 'A'));
-const classB = computed(() => app.products.filter((p) => p.abcClass === 'B'));
-const classC = computed(() => app.products.filter((p) => p.abcClass === 'C'));
-const totalSold = computed(() => app.products.reduce((sum, p) => sum + p.soldCount, 0));
+const abcRotationData = ref<{
+  productos: Array<{
+    id_producto: string;
+    codigo_sku: string;
+    nombre: string;
+    unidades_vendidas: number;
+    participacion_porcentaje: number;
+    clasificacion: string;
+  }>;
+  resumen: { A: number; B: number; C: number };
+} | null>(null);
+
+const loadingABC = ref(false);
+
+const classA = computed(() => (abcRotationData.value?.productos ?? []).filter((p) => p.clasificacion === 'A'));
+const classB = computed(() => (abcRotationData.value?.productos ?? []).filter((p) => p.clasificacion === 'B'));
+const classC = computed(() => (abcRotationData.value?.productos ?? []).filter((p) => p.clasificacion === 'C'));
+const totalSold = computed(() => (abcRotationData.value?.productos ?? []).reduce((sum, p) => sum + p.unidades_vendidas, 0));
 const pendingOrders = computed(() => app.orders.filter((o) => o.status === 'pendiente'));
 
 const preventiveOrders = computed(() => app.orders.filter((o) => o.createdBy !== 'Sistema'));
@@ -427,8 +458,33 @@ const periodSales = computed(() =>
 );
 const maxSold = computed(() => Math.max(...app.products.map((p) => p.soldCount), 1));
 const sortedByRotation = computed(() =>
-  [...app.products].sort((a, b) => b.soldCount - a.soldCount),
+  [...(abcRotationData.value?.productos ?? [])].sort((a, b) => b.unidades_vendidas - a.unidades_vendidas),
 );
+
+async function loadABCRotation() {
+  loadingABC.value = true;
+  try {
+    const days = parseInt(dateRange.value);
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(endDate.getDate() - days);
+
+    const fechaInicio = startDate.toISOString().split('T')[0];
+    const fechaFin = endDate.toISOString().split('T')[0];
+
+    const data = await commercialApi.getABCRotation(fechaInicio, fechaFin);
+    abcRotationData.value = data;
+  } catch (error) {
+    console.error('[GerenteView] Error al cargar rotación ABC:', error);
+    abcRotationData.value = null;
+  } finally {
+    loadingABC.value = false;
+  }
+}
+
+watch(dateRange, () => {
+  loadABCRotation();
+}, { immediate: true });
 
 function pct(count: number) {
   return `${(count / Math.max(1, app.products.length)) * 100}%`;
@@ -594,10 +650,31 @@ function approveReplenishment(id: string) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0.75rem;
+  padding: 0 0.5rem;
   font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--frost-700);
+  font-weight: 500;
+  color: var(--frost-800);
+}
+
+.abc-loading,
+.abc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  gap: 0.5rem;
+  color: var(--frost-500);
+}
+
+.abc-loading i,
+.abc-empty i {
+  font-size: 1.5rem;
+}
+
+.abc-loading p,
+.abc-empty p {
+  font-size: 0.85rem;
 }
 
 .approval-list {

@@ -131,6 +131,22 @@ create table AUDITLOG (
 comment on table AUDITLOG is 'Security and Users module';
 create index IDX_AUDITLOG_USUARIO_FK on AUDITLOG (ID_USUARIO);
 
+-- Trigger para bloquear UPDATE/DELETE sobre AUDITLOG (auditoría inmutable)
+create or replace function block_auditlog_modification()
+returns trigger as $$
+begin
+    raise exception 'La tabla AUDITLOG es de solo lectura. No se permiten modificaciones.';
+end;
+$$ language plpgsql;
+
+create trigger trg_auditlog_prevent_update
+    before update on AUDITLOG
+    for each row execute function block_auditlog_modification();
+
+create trigger trg_auditlog_prevent_delete
+    before delete on AUDITLOG
+    for each row execute function block_auditlog_modification();
+
 /*--------------------------------------------------------------*/
 /* Table: CATEGORIA                                             */
 /*--------------------------------------------------------------*/
@@ -270,6 +286,8 @@ create table NOTIFICACIONRECOMPRA (
    MENSAJE              TEXT                 not null,
    ESTADO_ENVIO         VARCHAR(20)          not null,
    FECHA_ENVIO          TIMESTAMP            not null default current_timestamp,
+   INTENTOS_ENVIO       INTEGER              not null default 0,
+   ULTIMO_ERROR         VARCHAR(200)         null,
    constraint PK_NOTIFICACIONRECOMPRA primary key (ID_NOTIFICACION)
 );
 
@@ -461,8 +479,8 @@ begin
       (p_id_producto, p_id_usuario, p_tipo, p_cantidad, v_stock, p_observacion)
    returning * into v_mov;
 
-   -- Alerta de stock cr?tico: se crea una sola pendiente por producto.
-   -- Si el punto de reorden no est? configurado (<= 0), no se generan alertas.
+   -- Alerta de stock crítico: se crea una sola pendiente por producto.
+   -- Si el punto de reorden no está configurado (<= 0), no se generan alertas.
    if v_producto.punto_reorden <= 0 then
       update public.alertastockcritico
          set estado_alerta = 'RESUELTA'
@@ -490,8 +508,8 @@ begin
 end;
 $$;
 
-/* Confirma un pedido de forma at?mica: valida stock real de cada producto,
-   descuenta y registra el movimiento de salida. Si el borrador expir? o el
+/* Confirma un pedido de forma atómica: valida stock real de cada producto,
+   descuenta y registra el movimiento de salida. Si el borrador expiró o el
    stock ya no alcanza, termina sin descontar nada. */
 create or replace function public.fn_confirmar_pedido(
    p_id_pedido uuid,
@@ -520,7 +538,7 @@ begin
    end if;
 
    if v_pedido.fecha_pedido < current_timestamp - make_interval(days => p_dias_expiracion) then
-      raise exception 'El borrador expir?; vuelve a generarlo antes de confirmar' using errcode = 'GL012';
+      raise exception 'El borrador expiró; vuelve a generarlo antes de confirmar' using errcode = 'GL012';
    end if;
 
    for v_detalle in

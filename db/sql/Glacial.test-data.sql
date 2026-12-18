@@ -9,13 +9,14 @@
 /* que se puede volver a ejecutar sin duplicar registros.         */
 /*                                                                */
 /* CUENTAS DE PRUEBA (contraseña en texto plano)                  */
-/*   admin.glacial    / Admin123.     -> ADMIN                    */
-/*   bodega.glacial   / Bodega123.    -> BODEGUERO                */
-/*   ventas.glacial   / Venta123.     -> VENDEDOR                 */
-/*   camila.r         / Cliente123.   -> CLIENTE                  */
-/*   diego.m          / Cliente123.   -> CLIENTE                  */
-/*   elena.c          / Cliente123.   -> CLIENTE                  */
-/*   mateo.v          / Cliente123.   -> CLIENTE                  */
+/*   ana.torres@glacial.test    / Admin123.   -> ADMIN             */
+/*   luis.bodega@glacial.test   / Bodega123.  -> BODEGUERO         */
+/*   sofia.ventas@glacial.test  / Venta123.   -> VENDEDOR          */
+/*   camila.rojas@glacial.test  / Cliente123. -> CLIENTE           */
+/*   diego.morales@glacial.test / Cliente123. -> CLIENTE           */
+/*   elena.castro@glacial.test  / Cliente123. -> CLIENTE           */
+/*   mateo.vega@glacial.test    / Cliente123. -> CLIENTE           */
+/*   bodega.inactiva@glacial.test / desactivada (sin acceso)       */
 /*                                                                */
 /* Los hashes son bcrypt (bcryptjs, 10 rondas), igual que el      */
 /* microservicio microservice-auth.                               */
@@ -46,20 +47,22 @@ insert into PERSONA (ID_PERSONA, IDENTIFICACION, NOMBRES, APELLIDOS, CORREO, TEL
     ('00000000-0000-4000-8000-000000000007', '1712345685', 'Mateo',        'Vega Cordero',     'mateo.vega@glacial.test',    '0981000007', 'Calle Luis Cordero 77, Quito',     true),
     ('00000000-0000-4000-8000-000000000008', '1790000000001', 'Distribuidora Andes S.A.', '', 'ventas@andes.test', '022000001', 'Av. Industrial 100, Quito', true),
     ('00000000-0000-4000-8000-000000000009', '1790000000002', 'Helados del Norte Cía. Ltda.', '', 'pedidos@norte.test', '022000002', 'Calle Fría 22, Quito', true),
-    ('00000000-0000-4000-8000-000000000010', '1790000000003', 'Insumos Gourmet S.A.S.', '', 'contacto@gourmet.test', '022000003', 'Av. Producción 340, Quito', true)
+    ('00000000-0000-4000-8000-000000000010', '1790000000003', 'Insumos Gourmet S.A.S.', '', 'contacto@gourmet.test', '022000003', 'Av. Producción 340, Quito', true),
+    ('00000000-0000-4000-8000-000000000011', '1712345686', 'Bodega', 'Inactiva', 'bodega.inactiva@glacial.test', '0981000008', 'Quito', false)
 on conflict (ID_PERSONA) do nothing;
 
 /*--------------------------------------------------------------*/
 /* 3. USUARIOS                                                  */
 /*--------------------------------------------------------------*/
 insert into USUARIO (ID_USUARIO, ID_PERSONA, USERNAME, PASSWORD_HASH, ESTADO, FECHA_CREACION) values
-    ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'admin@glacial.com',  '$2b$10$BHARVfwqT7/J6W.kOMMRc.1DDXo3LK2h6SxmEvBZJBk2niA6LiSx2', true, '2026-10-01 08:00:00'),
-    ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', 'bodega@glacial.com', '$2b$10$N2HxK6xbb6twBhn1Xn7E6OzC5QP5HfxD0GJCVQToRg7YFm6GZCJEa', true, '2026-10-02 08:00:00'),
-    ('10000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000003', 'ventas.@glacial.com', '$2b$10$w29KPl4JaITJ8R7knD5bpuY3ZrddynebhdR296Q7whc2dgfTpGACW', true, '2026-10-03 08:00:00'),
-    ('10000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', 'camila@glacial.com',       '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-10 08:00:00'),
-    ('10000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000005', 'diego@glacial.com',        '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-11 08:00:00'),
-    ('10000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000006', 'elena@glacial.com',        '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-12 08:00:00'),
-    ('10000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000007', 'mateo@glacial.com',        '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-13 08:00:00'),
+    ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'ana.torres@glacial.test',   '$2b$10$BHARVfwqT7/J6W.kOMMRc.1DDXo3LK2h6SxmEvBZJBk2niA6LiSx2', true, '2026-10-01 08:00:00'),
+    ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', 'luis.bodega@glacial.test',  '$2b$10$N2HxK6xbb6twBhn1Xn7E6OzC5QP5HfxD0GJCVQToRg7YFm6GZCJEa', true, '2026-10-02 08:00:00'),
+    ('10000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000003', 'sofia.ventas@glacial.test', '$2b$10$w29KPl4JaITJ8R7knD5bpuY3ZrddynebhdR296Q7whc2dgfTpGACW', true, '2026-10-03 08:00:00'),
+    ('10000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', 'camila.rojas@glacial.test', '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-10 08:00:00'),
+    ('10000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000005', 'diego.morales@glacial.test','$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-11 08:00:00'),
+    ('10000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000006', 'elena.castro@glacial.test', '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-12 08:00:00'),
+    ('10000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000007', 'mateo.vega@glacial.test',   '$2b$10$m36tIw416yCg.6I9KWn4SOLLRpfrx1lQTe/23X.sBowsubquo03ai', true, '2026-10-13 08:00:00'),
+    ('10000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000011', 'bodega.inactiva@glacial.test', '$2b$10$N2HxK6xbb6twBhn1Xn7E6OzC5QP5HfxD0GJCVQToRg7YFm6GZCJEa', false, '2026-10-14 08:00:00')
 on conflict (ID_USUARIO) do nothing;
 
 /*--------------------------------------------------------------*/
@@ -80,10 +83,10 @@ on conflict (ID_USUARIO, ID_ROL) do nothing;
 /* 5. AUDITORÍA                                                  */
 /*--------------------------------------------------------------*/
 insert into AUDITLOG (ID_AUDIT, ID_USUARIO, ENTIDAD_AFECTADA, ACCION, VALOR_ANTERIOR, VALOR_NUEVO, IP_ORIGEN, FECHA_HORA) values
-    ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'USUARIO',   'CREATE', null, 'camila.r',   '127.0.0.1', '2026-10-10 08:01:00'),
+    ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'USUARIO',   'CREATE', null, 'camila.rojas@glacial.test', '127.0.0.1', '2026-10-10 08:01:00'),
     ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'ROL',       'ASSIGN', null, 'VENDEDOR',   '127.0.0.1', '2026-10-03 08:05:00'),
     ('70000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'PRODUCTO',  'UPDATE', '100', '120',       '10.0.0.15', '2026-12-01 10:01:00'),
-    ('70000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'PEDIDO',    'UPDATE', 'PENDIENTE', 'ENTREGADO', '10.0.0.22', '2026-12-08 17:30:00'),
+    ('70000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'PEDIDO',    'UPDATE', 'pendiente', 'DESPACHADO', '10.0.0.22', '2026-12-08 17:30:00'),
     ('70000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000008', 'USUARIO',   'UPDATE', 'true', 'false',   '10.0.0.15', '2026-11-20 09:12:00')
 on conflict (ID_AUDIT) do nothing;
 
@@ -160,9 +163,9 @@ on conflict (ID_PROVEEDOR) do nothing;
 /*--------------------------------------------------------------*/
 insert into SOLICITUDREABASTECIMIENTO (ID_SOLICITUD, ID_PROVEEDOR, ID_ALERTA_STOCK, ID_USUARIO_BODEGUERO, NOMBRE_PROVEEDOR, CORREO_PROVEEDOR, CANTIDAD_SOLICITADA, ESTADO_SOLICITUD, FECHA_ENVIO) values
     ('c0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'Distribuidora Andes S.A.', 'ventas@andes.test',   50, 'ENVIADA',   '2026-12-10 10:00:00'),
-    ('c0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Helados del Norte Cía. Ltda.', 'pedidos@norte.test', 40, 'PENDIENTE','2026-12-12 16:00:00'),
+    ('c0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Helados del Norte Cía. Ltda.', 'pedidos@norte.test', 40, 'PENDIENTE_APROBACION','2026-12-12 16:00:00'),
     ('c0000000-0000-4000-8000-000000000003', 'b0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'Insumos Gourmet S.A.S.', 'contacto@gourmet.test', 30, 'RECIBIDA', '2026-12-14 11:30:00'),
-    ('c0000000-0000-4000-8000-000000000004', 'b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002', 'Distribuidora Andes S.A.', 'ventas@andes.test',   20, 'CANCELADA','2026-12-05 17:00:00')
+    ('c0000000-0000-4000-8000-000000000004', 'b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002', 'Distribuidora Andes S.A.', 'ventas@andes.test',   20, 'EN_TRANSITO','2026-12-05 17:00:00')
 on conflict (ID_SOLICITUD) do nothing;
 
 /*--------------------------------------------------------------*/
@@ -178,13 +181,13 @@ on conflict (ID_USUARIO) do nothing;
 /*--------------------------------------------------------------*/
 /* 13. NOTIFICACIONES DE RECOMPRA                               */
 /*--------------------------------------------------------------*/
-insert into NOTIFICACIONRECOMPRA (ID_NOTIFICACION, ID_USUARIO, TIPO_DESTINATARIO, MENSAJE, ESTADO_ENVIO, FECHA_ENVIO) values
-    ('e0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'CLIENTE',    'Hola Camila: tu helado de vainilla suele agotarse en 7 días. ¿Deseas repetir el pedido?', 'ENVIADO',   '2026-12-15 08:00:00'),
-    ('e0000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005', 'CLIENTE',    'Hola Diego: han pasado 14 días desde tu última compra.', 'PENDIENTE', '2026-12-15 09:00:00'),
-    ('e0000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000006', 'CLIENTE',    'Hola Elena: tu consumo semanal estimado es de 10 unidades.', 'ENVIADO', '2026-12-15 10:00:00'),
-    ('e0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000007', 'CLIENTE',    'Recordatorio de recompra para Mateo.', 'FALLIDO', '2026-12-15 11:00:00'),
-    ('e0000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'ADMIN',      'Resumen semanal: 3 productos bajo el punto de reorden.', 'ENVIADO', '2026-12-15 12:00:00'),
-    ('e0000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000002', 'BODEGUERO',  'Revisar solicitudes pendientes de reabastecimiento.', 'PENDIENTE', '2026-12-15 13:00:00')
+insert into NOTIFICACIONRECOMPRA (ID_NOTIFICACION, ID_USUARIO, TIPO_DESTINATARIO, MENSAJE, ESTADO_ENVIO, FECHA_ENVIO, INTENTOS_ENVIO, ULTIMO_ERROR) values
+    ('e0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'CLIENTE',    'Hola Camila: tu helado de vainilla suele agotarse en 7 días. ¿Deseas repetir el pedido?', 'ENVIADO',   '2026-12-15 08:00:00', 1, null),
+    ('e0000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005', 'CLIENTE',    'Hola Diego: han pasado 14 días desde tu última compra.', 'PENDIENTE', '2026-12-15 09:00:00', 0, null),
+    ('e0000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000006', 'CLIENTE',    'Hola Elena: tu consumo semanal estimado es de 10 unidades.', 'REBOTADO', '2026-12-15 10:00:00', 1, 'Dirección de correo rechazada'),
+    ('e0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000007', 'CLIENTE',    'Recordatorio de recompra para Mateo.', 'FALLIDO', '2026-12-15 11:00:00', 3, 'Error temporal tras 3 intentos'),
+    ('e0000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 'ADMIN',      'Resumen semanal: 3 productos bajo el punto de reorden.', 'ENVIADO', '2026-12-15 12:00:00', 1, null),
+    ('e0000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000002', 'BODEGUERO',  'Revisar solicitudes pendientes de reabastecimiento.', 'PENDIENTE', '2026-12-15 13:00:00', 0, null)
 on conflict (ID_NOTIFICACION) do nothing;
 
 /*--------------------------------------------------------------*/
@@ -192,14 +195,14 @@ on conflict (ID_NOTIFICACION) do nothing;
 /* TOTAL = suma de SUBTOTAL de DETALLEPEDIDO.                    */
 /*--------------------------------------------------------------*/
 insert into PEDIDO (ID_PEDIDO, ID_USUARIO_CLIENTE, ID_USUARIO_VENDEDOR, ORIGEN_PEDIDO, ESTADO_PEDIDO, TOTAL, FECHA_PEDIDO) values
-    ('f0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'WEB',    'PENDIENTE',     32.50, '2026-12-02 10:15:00'),
+    ('f0000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'WEB',    'pendiente',     32.50, '2026-12-02 10:15:00'),
     ('f0000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000003', 'TIENDA', 'CONFIRMADO',    61.00, '2026-12-04 11:20:00'),
-    ('f0000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'APP',    'EN_PREPARACION',60.00, '2026-12-06 16:40:00'),
-    ('f0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000003', 'WEB',    'ENVIADO',      50.00, '2026-12-08 09:30:00'),
-    ('f0000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'TIENDA', 'ENTREGADO',    38.50, '2026-12-10 15:00:00'),
-    ('f0000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000005', null,                                   'APP',    'CANCELADO',     4.00, '2026-12-11 12:10:00'),
-    ('f0000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'WEB',    'ENTREGADO',    63.00, '2026-12-13 18:25:00'),
-    ('f0000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000003', 'TIENDA', 'CONFIRMADO',   27.00, '2026-12-16 14:05:00')
+    ('f0000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'APP',    'EN_TRANSITO',  60.00, '2026-12-06 16:40:00'),
+    ('f0000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000003', 'WEB',    'DESPACHADO',   50.00, '2026-12-08 09:30:00'),
+    ('f0000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'TIENDA', 'DESPACHADO',   38.50, '2026-12-10 15:00:00'),
+    ('f0000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000005', null,                                   'APP',    'cancelado',     4.00, '2026-12-11 12:10:00'),
+    ('f0000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000003', 'WEB',    'DESPACHADO',   63.00, '2026-12-13 18:25:00'),
+    ('f0000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000003', 'TIENDA', 'borrador',     27.00, '2026-12-16 14:05:00')
 on conflict (ID_PEDIDO) do nothing;
 
 /*--------------------------------------------------------------*/

@@ -24,14 +24,14 @@
         :value="urgentClients.length"
         tone="red"
       />
-      <KpiCard icon="pi-clock" label="Pr?ximos" :value="upcomingClients.length" tone="amber" />
+      <KpiCard icon="pi-clock" label="Próximos" :value="upcomingClients.length" tone="amber" />
       <KpiCard icon="pi-chart-line" label="Normal" :value="normalClients.length" tone="emerald" />
     </div>
 
     <div v-if="app.clients.length === 0" class="card empty-state">
       <i class="pi pi-users"></i>
       <p>No hay clientes con datos de consumo disponibles.</p>
-      <small>Los clientes aparecer?n aqu? cuando existan compras registradas o perfiles de consumo.</small>
+      <small>Los clientes aparecerán aquí cuando existan compras registradas o perfiles de consumo.</small>
     </div>
 
     <section v-if="urgentClients.length > 0" class="client-group">
@@ -53,7 +53,7 @@
     <section v-if="upcomingClients.length > 0" class="client-group">
       <h3 class="group-title warning">
         <i class="pi pi-clock"></i>
-        <span>Pr?ximos a agotar</span>
+        <span>Próximos a agotar</span>
       </h3>
       <div class="stack-3">
         <ClientCard
@@ -122,7 +122,7 @@ function openBuilder(client: Client) {
 }
 
 function onDraftSent(clientName: string) {
-  sentMsg.value = `Borrador enviado a ${clientName}. Recibir? un recordatorio de confirmaci?n.`;
+  sentMsg.value = `Borrador enviado a ${clientName}. Recibirá un recordatorio de confirmación.`;
   window.setTimeout(() => (sentMsg.value = ''), 5000);
 }
 
