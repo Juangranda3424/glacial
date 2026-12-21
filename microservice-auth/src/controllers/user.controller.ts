@@ -40,7 +40,7 @@ export const create = async (req: Request, res: Response) => {
         entity: 'USUARIO',
         action: 'CREATE',
         newValue: result,
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.status(201).json(result);
 };
@@ -57,7 +57,7 @@ export const update = async (req: Request, res: Response) => {
         action: 'UPDATE',
         oldValue: oldUser,
         newValue: result,
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.json(result);
 };
@@ -78,7 +78,7 @@ export const changeMyPassword = async (req: Request, res: Response) => {
         entity: 'USUARIO',
         action: 'UPDATE',
         newValue: { id: sub, action: 'PASSWORD_CHANGE' },
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.status(204).end();
 };

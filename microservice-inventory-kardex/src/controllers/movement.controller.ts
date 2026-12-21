@@ -22,7 +22,7 @@ export const create = async (req: Request, res: Response) => {
                 cantidad: req.body.cantidad,
                 justificacion: req.body.observacion,
             },
-            ip: req.ip,
+            ip: req.ip ?? null,
         });
     }
 

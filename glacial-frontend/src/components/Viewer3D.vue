@@ -186,11 +186,22 @@ function fitModel(object: THREE.Object3D): void {
   object.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
 }
 
-/** Carga un `.glb`/`.gltf` real. Si falla, mantiene la geometría procedural como respaldo. */
+/** Carga un `.glb`/`.gltf` real (con soporte para compresión Draco). Si falla, mantiene la geometría procedural como respaldo. */
 async function loadRealModel(url: string) {
+  let dracoLoader: import('three/examples/jsm/loaders/DRACOLoader.js').DRACOLoader | null = null;
   try {
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+      import('three/examples/jsm/loaders/GLTFLoader.js'),
+      import('three/examples/jsm/loaders/DRACOLoader.js'),
+    ]);
+
+    dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+
+    const gltf = await loader.loadAsync(url);
     /* v8 ignore next -- @preserve */
     if (disposed || !scene) return;
     scene.remove(floatGroup!);
@@ -203,6 +214,7 @@ async function loadRealModel(url: string) {
     emit('loadError', error instanceof Error ? error.message : 'No se pudo cargar el modelo 3D');
     rebuildModel();
   } finally {
+    dracoLoader?.dispose();
     realModelReady = true;
   }
 }

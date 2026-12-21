@@ -24,7 +24,7 @@ export const create = async (req: Request, res: Response) => {
         entity: 'PRODUCTO',
         action: 'CREATE',
         newValue: result,
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.status(201).json(result);
 };
@@ -40,7 +40,7 @@ export const update = async (req: Request, res: Response) => {
         action: 'UPDATE',
         oldValue: oldProduct,
         newValue: result,
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.json(result);
 };
@@ -55,7 +55,7 @@ export const remove = async (req: Request, res: Response) => {
         entity: 'PRODUCTO',
         action: 'DELETE',
         oldValue: oldProduct,
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
     res.status(204).end();
 };
@@ -76,7 +76,7 @@ export const upload3DModel = async (req: Request, res: Response) => {
         entity: 'PRODUCTO',
         action: 'UPDATE',
         newValue: { id: productId, url_modelo_3d: fileUrl },
-        ip: req.ip,
+        ip: req.ip ?? null,
     });
 
     res.json({ url_modelo_3d: fileUrl });
