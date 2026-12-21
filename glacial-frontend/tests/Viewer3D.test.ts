@@ -7,12 +7,20 @@ vi.mock('three/examples/jsm/controls/OrbitControls.js', async () => ({
   OrbitControls: (await import('./helpers/three-mock')).FakeControls,
 }));
 
+vi.mock('three/examples/jsm/loaders/DRACOLoader.js', () => ({
+  DRACOLoader: class {
+    setDecoderPath = vi.fn();
+    dispose = vi.fn();
+  },
+}));
+
 const loadedUrls = vi.hoisted(() => [] as string[]);
 const loaderState = vi.hoisted(() => ({ error: undefined as unknown }));
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const { FakeObject } = await import('./helpers/three-mock');
   return {
     GLTFLoader: class {
+      setDRACOLoader = vi.fn();
       async loadAsync(url: string) {
         loadedUrls.push(url);
         if (loaderState.error) throw loaderState.error;
@@ -60,7 +68,7 @@ describe('Viewer3D', () => {
 
     // Cubre la rama de material en arreglo al disponer objetos (usar una malla del modelo, no el piso).
     const modelMesh = tracker.meshes.find((m: any) => Array.isArray(m.geometry?.args) === false && m.geometry) as any;
-    // Tomamos la ?ltima malla creada (parte del modelo) y le ponemos material en arreglo.
+    // Tomamos la última malla creada (parte del modelo) y le ponemos material en arreglo.
     const mesh = tracker.meshes[tracker.meshes.length - 1] as any;
     const matA = { dispose: vi.fn() };
     const matB = { dispose: vi.fn() };
