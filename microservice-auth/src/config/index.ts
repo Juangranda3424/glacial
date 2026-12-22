@@ -23,6 +23,6 @@ export const config = {
     supabase: {
         url: getEnv('SUPABASE_URL'),
         publicUrl: getEnv('SUPABASE_URL_PUBLIC'),
-        key: getEnv('SUPABASE_KEY')
+        key: getEnv('SUPABASE_SECRET_KEY')
     }
 };

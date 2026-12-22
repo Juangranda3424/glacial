@@ -11,7 +11,9 @@ const getEnv = (name: string): string => {
 };
 
 export const config = {
-    port: Number(process.env.PORT_INVENTORY_KARDEX ?? 3002),
+    get port() {
+        return Number(process.env.PORT_INVENTORY_KARDEX ?? 3002);
+    },
 
     frontendUrl: getEnv('URL_DOMAIN'),
 
@@ -22,6 +24,6 @@ export const config = {
     supabase: {
         url: getEnv('SUPABASE_URL'),
         publicUrl: getEnv('SUPABASE_URL_PUBLIC'),
-        key: getEnv('SUPABASE_KEY')
+        key: getEnv('SUPABASE_SECRET_KEY')
     }
 };

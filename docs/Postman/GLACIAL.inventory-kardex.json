@@ -1,0 +1,1780 @@
+{
+  "info": {
+    "_postman_id": "763a3279-0920-49ec-89a6-98b01df99c15",
+    "name": "GLACIAL - Inventory Kardex",
+    "description": "Pruebas de microservice-inventory-kardex. Ejecuta en orden (Collection Runner): 0 → 6.\n\nRequisito: el usuario STAFF debe tener rol ADMIN o BODEGUERO (el registro público solo crea CLIENTE).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Auth (obtener token)",
+      "item": [
+        {
+          "name": "Login STAFF (ADMIN/BODEGUERO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().accessToken;",
+                  "pm.test('Devuelve accessToken', () => pm.expect(t).to.be.a('string'));",
+                  "pm.collectionVariables.set('accessToken', t);",
+                  "// Muestra los roles que trae el token (debe verse ADMIN o BODEGUERO para el staff)",
+                  "console.log('roles:', JSON.parse(atob(t.split('.')[1])).roles);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{auth_url}}/api/auth/login",
+              "host": [
+                "{{auth_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login CLIENTE (para probar 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().accessToken;",
+                  "pm.test('Devuelve accessToken', () => pm.expect(t).to.be.a('string'));",
+                  "pm.collectionVariables.set('clientToken', t);",
+                  "// Muestra los roles que trae el token (debe verse ADMIN o BODEGUERO para el staff)",
+                  "console.log('roles:', JSON.parse(atob(t.split('.')[1])).roles);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{client_username}}\",\n  \"password\": \"{{client_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{auth_url}}/api/auth/login",
+              "host": [
+                "{{auth_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. Categorías",
+      "item": [
+        {
+          "name": "Crear categoría",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/categories",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Helados {{$timestamp}}\",\n  \"descripcion\": \"Helados de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('categoryId', pm.response.json().id_categoria);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar categorías",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/categories?onlyActive=true",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "onlyActive",
+                  "value": "true",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener categoría por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/categories/{{categoryId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "{{categoryId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar categoría",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/categories/{{categoryId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "{{categoryId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Descripción actualizada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Descripción cambió', () => pm.expect(pm.response.json().descripcion).to.eql('Descripción actualizada'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Productos",
+      "item": [
+        {
+          "name": "Crear producto (con stock inicial 20)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_categoria\": \"{{categoryId}}\",\n  \"codigo_sku\": \"SKU-{{$timestamp}}\",\n  \"nombre\": \"Helado de vainilla 1L\",\n  \"precio_unitario\": 3.75,\n  \"punto_reorden\": 5,\n  \"clasificacion_abc\": \"A\",\n  \"stock_inicial\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El stock inicial entra como un movimiento ENTRADA 'Stock inicial' en el kardex."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('productId', pm.response.json().id_producto);",
+                  "pm.test('Stock inicial = 20', () => pm.expect(pm.response.json().stock_actual).to.eql(20));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar productos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products?page=1&limit=20&search=vainilla&categoryId={{categoryId}}&onlyActive=true",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": false
+                },
+                {
+                  "key": "search",
+                  "value": "vainilla",
+                  "disabled": true
+                },
+                {
+                  "key": "categoryId",
+                  "value": "{{categoryId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "onlyActive",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trae paginación', () => { const j = pm.response.json(); pm.expect(j).to.have.keys('data','page','limit','total'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener producto por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products/{{productId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{productId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar producto (precio)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products/{{productId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precio_unitario\": 4.1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Precio nuevo', () => pm.expect(Number(pm.response.json().precio_unitario)).to.eql(4.1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Intentar editar stock directo (debe fallar)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products/{{productId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{productId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stock_actual\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El stock solo cambia con movimientos, por eso el DTO rechaza este campo."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Movimientos",
+      "item": [
+        {
+          "name": "ENTRADA +10 (compra a proveedor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": 10,\n  \"observacion\": \"Compra a proveedor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('movementId', pm.response.json().id_movimiento);",
+                  "pm.test('Stock resultante = 30', () => pm.expect(pm.response.json().stock_resultante).to.eql(30));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SALIDA -8 (venta)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"SALIDA\",\n  \"cantidad\": 8,\n  \"observacion\": \"Venta mostrador\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Stock resultante = 22', () => pm.expect(pm.response.json().stock_resultante).to.eql(22));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AJUSTE_POSITIVO +3 (conteo físico)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"AJUSTE_POSITIVO\",\n  \"cantidad\": 3,\n  \"observacion\": \"Ajuste por inventario físico\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Stock resultante = 25', () => pm.expect(pm.response.json().stock_resultante).to.eql(25));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AJUSTE_NEGATIVO -1 (merma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"AJUSTE_NEGATIVO\",\n  \"cantidad\": 1,\n  \"observacion\": \"Producto dañado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Stock resultante = 24', () => pm.expect(pm.response.json().stock_resultante).to.eql(24));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SALIDA -20 (deja stock 4 → genera alerta)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"SALIDA\",\n  \"cantidad\": 20,\n  \"observacion\": \"Pedido grande\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Con punto_reorden = 5, quedar en 4 crea una alerta PENDIENTE."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Stock resultante = 4', () => pm.expect(pm.response.json().stock_resultante).to.eql(4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SALIDA excesiva (debe dar 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"SALIDA\",\n  \"cantidad\": 999,\n  \"observacion\": \"No debe pasar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Mensaje de stock insuficiente', () => pm.expect(pm.response.json().message).to.include('Stock insuficiente'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar movimientos del producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements?productId={{productId}}&page=1&limit=20&tipo=SALIDA&desde=2026-01-01&hasta=2026-12-31",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ],
+              "query": [
+                {
+                  "key": "productId",
+                  "value": "{{productId}}",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": false
+                },
+                {
+                  "key": "tipo",
+                  "value": "SALIDA",
+                  "disabled": true
+                },
+                {
+                  "key": "desde",
+                  "value": "2026-01-01",
+                  "disabled": true
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-31",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Hay 6 movimientos (el rechazado no cuenta)', () => pm.expect(pm.response.json().total).to.eql(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener movimiento por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements/{{movementId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements",
+                "{{movementId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye producto y bodeguero', () => { const j = pm.response.json(); pm.expect(j.producto).to.be.an('object'); pm.expect(j.bodeguero).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Kardex y alertas",
+      "item": [
+        {
+          "name": "Kardex del producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/kardex/{{productId}}?desde=2026-01-01&hasta=2026-12-31&limit=500",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "kardex",
+                "{{productId}}"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-01-01",
+                  "disabled": true
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-31",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "500",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const k = pm.response.json();",
+                  "pm.test('Saldo inicial = 0', () => pm.expect(k.saldo_inicial).to.eql(0));",
+                  "pm.test('Entradas = 33 (20+10+3)', () => pm.expect(k.total_entradas).to.eql(33));",
+                  "pm.test('Salidas = 29 (8+1+20)', () => pm.expect(k.total_salidas).to.eql(29));",
+                  "pm.test('Saldo final = 4', () => pm.expect(k.saldo_final).to.eql(4));",
+                  "pm.test('Cuadra con stock_actual', () => pm.expect(k.saldo_final).to.eql(k.producto.stock_actual));",
+                  "pm.test('Saldo = saldo_inicial + entradas - salidas', () => pm.expect(k.saldo_inicial + k.total_entradas - k.total_salidas).to.eql(k.saldo_final));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alertas de stock crítico (pendientes)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/kardex/alerts?estado=PENDIENTE&page=1&limit=20",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "kardex",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "PENDIENTE",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const pid = pm.collectionVariables.get('productId');",
+                  "pm.test('Hay alerta PENDIENTE de mi producto', () => pm.expect(pm.response.json().data.some(a => a.id_producto === pid)).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reponer +20 → resuelve la alerta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": 20,\n  \"observacion\": \"Reposición\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Stock resultante = 24', () => pm.expect(pm.response.json().stock_resultante).to.eql(24));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alertas RESUELTAS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/kardex/alerts?estado=RESUELTA",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "kardex",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "RESUELTA",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const pid = pm.collectionVariables.get('productId');",
+                  "pm.test('La alerta de mi producto quedó RESUELTA', () => pm.expect(pm.response.json().data.some(a => a.id_producto === pid)).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Seguridad y validaciones",
+      "item": [
+        {
+          "name": "Sin token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token basura → 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer abc.def.ghi"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE crea movimiento → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": 1,\n  \"observacion\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE ve kardex → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/kardex/{{productId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "kardex",
+                "{{productId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE crea producto → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_categoria\": \"{{categoryId}}\",\n  \"codigo_sku\": \"X\",\n  \"nombre\": \"X\",\n  \"precio_unitario\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE sí puede listar productos → 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movimiento con cantidad negativa → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": -5,\n  \"observacion\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movimiento con tipo inválido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"REGALO\",\n  \"cantidad\": 5,\n  \"observacion\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movimiento con producto inexistente → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"00000000-0000-4000-8000-000000000000\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kardex con id inválido → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/kardex/abc",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "kardex",
+                "abc"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SKU duplicado (1º intento, crea) → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_categoria\": \"{{categoryId}}\",\n  \"codigo_sku\": \"{{dupSku}}\",\n  \"nombre\": \"A\",\n  \"precio_unitario\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('dupProductId', pm.response.json().id_producto);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('dupSku', 'DUP-' + Date.now());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SKU duplicado (2º intento) → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/products",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_categoria\": \"{{categoryId}}\",\n  \"codigo_sku\": \"{{dupSku}}\",\n  \"nombre\": \"B\",\n  \"precio_unitario\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Limpieza (bajas lógicas)",
+      "item": [
+        {
+          "name": "Desactivar producto duplicado",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products/{{dupProductId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{dupProductId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar producto de prueba",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/products/{{productId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "products",
+                "{{productId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movimiento sobre producto inactivo → 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{inventory_url}}/api/movements",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "movements"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_producto\": \"{{productId}}\",\n  \"tipo_movimiento\": \"ENTRADA\",\n  \"cantidad\": 1,\n  \"observacion\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar categoría",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{inventory_url}}/api/categories/{{categoryId}}",
+              "host": [
+                "{{inventory_url}}"
+              ],
+              "path": [
+                "api",
+                "categories",
+                "{{categoryId}}"
+              ]
+            },
+            "description": "Solo funciona si ya no quedan productos activos en la categoría (si no, da 409)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "auth_url",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "inventory_url",
+      "value": "http://localhost:3002"
+    },
+    {
+      "key": "staff_username",
+      "value": "bodeguero1"
+    },
+    {
+      "key": "staff_password",
+      "value": "Cambiar123."
+    },
+    {
+      "key": "client_username",
+      "value": "cliente1"
+    },
+    {
+      "key": "client_password",
+      "value": "Cambiar123."
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "clientToken",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "dupProductId",
+      "value": ""
+    },
+    {
+      "key": "dupSku",
+      "value": ""
+    },
+    {
+      "key": "movementId",
+      "value": ""
+    }
+  ]
+}
