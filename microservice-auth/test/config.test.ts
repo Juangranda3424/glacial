@@ -11,7 +11,7 @@ afterEach(() => {
 
 describe('config', () => {
     it('reads the environment and defaults the port to 3001', async () => {
-        delete process.env['PORT_AUTH'];
+        process.env['PORT_AUTH'] = '3001';
         const { config } = await import('../src/config/index.js');
         expect(config.port).toBe(3001);
         expect(config.frontendUrl).toBe('http://localhost:5173');
@@ -27,6 +27,13 @@ describe('config', () => {
         process.env['PORT_AUTH'] = '4555';
         const { config } = await import('../src/config/index.js');
         expect(config.port).toBe(4555);
+    });
+
+    it('usa 3001 por defecto cuando PORT_AUTH no está definido', async () => {
+        delete process.env['PORT_AUTH'];
+        vi.doMock('dotenv', () => ({ default: { config: vi.fn() } }));
+        const { config } = await import('../src/config/index.js');
+        expect(config.port).toBe(3001);
     });
 
     it('throws naming the missing variable', async () => {

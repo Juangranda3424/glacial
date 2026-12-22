@@ -46,7 +46,7 @@ export function clearAccessToken() {
   accessToken = null;
 }
 
-type Query = Record<string, string | number | boolean | null | undefined>;
+export type Query = Record<string, string | number | boolean | null | undefined>;
 
 function withQuery(path: string, query?: Query): string {
   if (!query) return path;
@@ -318,6 +318,27 @@ export interface RegisterPayload {
   };
 }
 
+export interface RoleDto {
+  id_rol: string;
+  nombre: string;
+  descripcion: string | null;
+  estado: boolean;
+}
+
+export interface CreateUserPayload {
+  username: string;
+  password: string;
+  roleId: string;
+  person: {
+    identificacion: string;
+    nombres: string;
+    apellidos: string;
+    correo?: string | null;
+    telefono?: string | null;
+    direccion?: string | null;
+  };
+}
+
 export const authApi = {
   login: (username: string, password: string) =>
     request<TokenResponse>('auth', '/api/auth/login', {
@@ -340,6 +361,14 @@ export const authApi = {
 
   listUsers: (query?: Query) =>
     request<PageResponse<UserDto>>('auth', '/api/users', { query: { page: 1, limit: 100, ...query } }),
+
+  createUser: (payload: CreateUserPayload) =>
+    request<UserDto>('auth', '/api/users', { method: 'POST', body: payload }),
+
+  updateUser: (id: string, payload: Record<string, unknown>) =>
+    request<UserDto>('auth', `/api/users/${id}`, { method: 'PATCH', body: payload }),
+
+  listRoles: () => request<RoleDto[]>('auth', '/api/roles'),
 
   createPerson: (payload: {
     identificacion: string;
@@ -411,6 +440,12 @@ export const commercialApi = {
   updateOrder: (id: string, payload: Record<string, unknown>) =>
     request<OrderDto>('commercial', `/api/pedidos/${id}`, { method: 'PATCH', body: payload }),
 
+  confirmOrder: (id: string, total?: number) =>
+    request<OrderDto>('commercial', `/api/pedidos/${id}`, {
+      method: 'PATCH',
+      body: { estado_pedido: 'confirmado', ...(total !== undefined && { total }) },
+    }),
+
   listSuppliers: (query?: Query) =>
     request<PageResponse<SupplierDto>>('commercial', '/api/proveedores', {
       query: { page: 1, limit: 100, ...query },
@@ -474,6 +509,24 @@ export const commercialApi = {
     request<ReplenishmentDto>('commercial', `/api/solicitudes-reabastecimiento/${id}`, {
       method: 'PATCH',
       body: payload,
+    }),
+
+  getABCRotation: (fechaInicio: string, fechaFin: string) =>
+    request<{
+      periodo_inicio: string;
+      periodo_fin: string;
+      total_unidades_vendidas: number;
+      productos: Array<{
+        id_producto: string;
+        codigo_sku: string;
+        nombre: string;
+        unidades_vendidas: number;
+        participacion_porcentaje: number;
+        clasificacion: string;
+      }>;
+      resumen: { A: number; B: number; C: number };
+    }>('commercial', '/api/abc-rotation', {
+      query: { fecha_inicio: fechaInicio, fecha_fin: fechaFin },
     }),
 };
 

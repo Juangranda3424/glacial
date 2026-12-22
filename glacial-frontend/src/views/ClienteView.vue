@@ -276,7 +276,7 @@ function qtyForItem(productId: string, fallback: number) {
   return adjustQty.value[productId] ?? fallback;
 }
 
-function executeConfirm() {
+async function executeConfirm() {
   const order = confirmingOrder.value;
   if (!order) return;
   confirmError.value = '';
@@ -294,7 +294,7 @@ function executeConfirm() {
   }
 
   updateOrderItems(order.id, items);
-  const result = confirmOrder(order.id);
+  const result = await confirmOrder(order.id);
   if (!result.success) {
     confirmError.value = result.error || 'No se pudo confirmar el pedido.';
     return;

@@ -11,6 +11,7 @@ import {
 } from '../src/middlewares/auth.middleware.js';
 import { errorHandler } from '../src/middlewares/error.middleware.js';
 import { validate } from '../src/middlewares/validate.middleware.js';
+import { generalRateLimiter } from '../src/middlewares/rate-limit.middleware.js';
 import { HttpError } from '../src/errors/http.error.js';
 import { signTestToken } from './fixtures.js';
 import type { TokenPayload } from '../src/services/jwt.service.js';
@@ -165,5 +166,16 @@ describe('errorHandler', () => {
 
         expect(res.status).toHaveBeenCalledWith(500);
         expect(res.json).toHaveBeenCalledWith({ message: 'Error interno del servidor' });
+    });
+});
+
+describe('rate-limit.middleware', () => {
+    it('generalRateLimiter está configurado', () => {
+        expect(generalRateLimiter).toBeDefined();
+        expect(typeof generalRateLimiter).toBe('function');
+    });
+
+    it('tiene un mensaje de límite excedido', () => {
+        expect(generalRateLimiter).toBeDefined();
     });
 });

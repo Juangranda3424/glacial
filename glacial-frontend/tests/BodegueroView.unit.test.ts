@@ -22,7 +22,7 @@ beforeEach(async () => {
 });
 
 describe('BodegueroView', () => {
-  it('cubre handlers de di?logos y reorden', async () => {
+  it('cubre handlers de diálogos y reorden', async () => {
     mockBackend('BODEGUERO', mock);
     await store.signIn('bodeguero@glacial.test', 'password123');
     await settle();
@@ -60,7 +60,7 @@ describe('BodegueroView', () => {
     const vm = wrapper.vm as any;
     const ss = (vm.$ as any)?.setupState;
 
-    // Abrir di?logos para cubrir l?neas de template y luego emitir update:visible para cubrir handlers
+    // Abrir diálogos para cubrir líneas de template y luego emitir update:visible para cubrir handlers
     if (ss) {
       ss.showForm = true;
       ss.showReplenish = true;

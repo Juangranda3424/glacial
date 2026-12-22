@@ -1,4 +1,5 @@
 from src.services.notificacion_service import notificacion_service
+from src.services.recordatorio_service import recordatorio_service
 from src.dtos.notificacion import NotificacionRecompraCreateDTO, NotificacionRecompraUpdateDTO
 from src.errors.http_error import HttpError
 
@@ -31,3 +32,7 @@ async def update_notificacion(id: str, input: NotificacionRecompraUpdateDTO, pay
 
 async def delete_notificacion(id: str):
     await notificacion_service.delete_notificacion(id)
+
+
+async def enviar_recordatorios():
+    return await recordatorio_service.enviar_recordatorios()

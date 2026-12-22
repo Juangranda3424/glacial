@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { passwordSchema, personSchema, usernameSchema } from './auth.dto.js';
 
+export const createUserSchema = z.strictObject({
+    username: usernameSchema,
+    password: passwordSchema,
+    roleId: z.string().uuid(),
+    person: personSchema,
+});
+
 export const updateUserSchema = z.strictObject({
     username: usernameSchema.optional(),
     password: passwordSchema.optional(),

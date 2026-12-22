@@ -72,8 +72,8 @@
               </p>
             </div>
 
-            <Tag :severity="product.stock < product.reorderPoint / 2 ? 'danger' : 'warn'">
-              <span>Faltan {{ Math.max(0, product.reorderPoint - product.stock) }} u.</span>
+            <Tag :severity="criticalStatusSeverity(product)">
+              <span>{{ criticalStatusLabel(product) }}</span>
             </Tag>
 
             <Button
@@ -83,6 +83,37 @@
               size="small"
               title="Ajustar punto de reorden"
               aria-label="Ajustar punto de reorden"
+              @click="openReorder(product)"
+            >
+              <i class="pi pi-sliders-h"></i>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="unconfiguredProducts.length > 0" class="card warning-card">
+      <div class="card-header">
+        <i class="pi pi-info-circle text-amber"></i>
+        <h3 class="card-title">Productos sin punto de reorden configurado ({{ unconfiguredProducts.length }})</h3>
+      </div>
+      <div>
+        <div v-for="product in unconfiguredProducts" :key="product.id" class="critical-row">
+          <div class="critical-main">
+            <div>
+              <p class="critical-name">{{ product.name }}</p>
+              <p class="critical-sub">{{ product.sku }} | Stock actual: {{ product.stock }}</p>
+            </div>
+          </div>
+          <div class="critical-actions">
+            <Tag severity="secondary" value="Sin configurar" />
+            <Button
+              severity="secondary"
+              outlined
+              rounded
+              size="small"
+              title="Configurar punto de reorden"
+              aria-label="Configurar punto de reorden"
               @click="openReorder(product)"
             >
               <i class="pi pi-sliders-h"></i>
@@ -289,7 +320,40 @@
         <h3 class="card-title">Kardex - Historial de Movimientos</h3>
       </div>
 
-      <div class="data-table-wrap">
+      <div class="kardex-filters">
+        <InputText
+          v-model="kardexFilters.q"
+          placeholder="Buscar por nombre o SKU"
+          aria-label="Buscar por nombre o SKU"
+          @keyup.enter="applyKardexFilters"
+        />
+        <InputText v-model="kardexFilters.desde" type="date" aria-label="Fecha desde" />
+        <InputText v-model="kardexFilters.hasta" type="date" aria-label="Fecha hasta" />
+        <Select
+          v-model="kardexFilters.tipo"
+          :options="kardexTypeOptions"
+          option-label="label"
+          option-value="value"
+          placeholder="Tipo de movimiento"
+          class="kardex-type-select"
+        />
+        <Button icon="pi pi-search" label="Filtrar" :loading="kardexLoading" @click="applyKardexFilters" />
+        <Button
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          aria-label="Limpiar filtros"
+          @click="clearKardexFilters"
+        />
+      </div>
+
+      <div v-if="recentMovements.length === 0" class="empty-state">
+        <i class="pi pi-file"></i>
+        <p>Sin movimientos en el periodo seleccionado.</p>
+        <small>Ajusta los filtros de búsqueda o fecha para ver otros resultados.</small>
+      </div>
+
+      <div v-else class="data-table-wrap">
         <DataTable :value="recentMovements" data-key="id" class="data-table">
           <Column field="date" header="Fecha" />
           <Column field="productName" header="Producto">
@@ -740,12 +804,14 @@ import {
   deleteSupplier,
   dispatchOrder,
   getStockStatus,
+  loadMovements,
   totalStock,
   toggleProductActive,
   updateProduct,
   updateReplenishmentStatus,
   updateSupplier,
 } from '@/stores/app';
+import type { InventoryMovementType } from '@/lib/api';
 import type {
   ABCClass,
   KardexMovement,
@@ -758,6 +824,13 @@ import type {
 type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
 
 const movementTypes: MovementType[] = ['entrada', 'salida', 'ajuste'];
+const kardexTypeOptions: Array<{ label: string; value: InventoryMovementType | null }> = [
+  { label: 'Todos los tipos', value: null },
+  { label: 'Entrada', value: 'ENTRADA' },
+  { label: 'Salida', value: 'SALIDA' },
+  { label: 'Ajuste positivo', value: 'AJUSTE_POSITIVO' },
+  { label: 'Ajuste negativo', value: 'AJUSTE_NEGATIVO' },
+];
 const categoryOptions = [
   { label: 'Todas', value: 'all' },
   { label: 'Paletas', value: 'Paletas' },
@@ -769,6 +842,13 @@ const categoryOptions = [
 
 const search = ref('');
 const categoryFilter = ref('all');
+const kardexFilters = reactive({
+  q: '',
+  desde: '',
+  hasta: '',
+  tipo: null as InventoryMovementType | null,
+});
+const kardexLoading = ref(false);
 
 const showForm = ref(false);
 const showReplenish = ref(false);
@@ -810,6 +890,50 @@ const supplierForm = reactive({
 
 const confirmedOrders = computed(() => app.orders.filter((o) => o.status === 'confirmado'));
 const recentMovements = computed(() => app.movements.slice(0, 20));
+
+async function applyKardexFilters() {
+  kardexLoading.value = true;
+  try {
+    await loadMovements({
+      q: kardexFilters.q,
+      desde: kardexFilters.desde,
+      hasta: kardexFilters.hasta,
+      tipo: kardexFilters.tipo ?? undefined,
+    });
+  } finally {
+    kardexLoading.value = false;
+  }
+}
+
+async function clearKardexFilters() {
+  kardexFilters.q = '';
+  kardexFilters.desde = '';
+  kardexFilters.hasta = '';
+  kardexFilters.tipo = null;
+  await applyKardexFilters();
+}
+
+const unconfiguredProducts = computed(() =>
+  app.products.filter((p) => p.isActive && getStockStatus(p) === 'sin_configurar'),
+);
+
+function hasActiveReplenishment(productId: string) {
+  return app.replenishments.some(
+    (r) =>
+      r.items.some((item) => item.productId === productId) &&
+      ['pendiente_aprobacion', 'enviada', 'en_transito'].includes(r.status),
+  );
+}
+
+function criticalStatusLabel(product: Product) {
+  if (hasActiveReplenishment(product.id)) return 'En tránsito';
+  return `Faltan ${Math.max(0, product.reorderPoint - product.stock)} u.`;
+}
+
+function criticalStatusSeverity(product: Product): Severity {
+  if (hasActiveReplenishment(product.id)) return 'info';
+  return product.stock < product.reorderPoint / 2 ? 'danger' : 'warn';
+}
 
 const filteredProducts = computed(() => {
   const term = search.value.toLowerCase();
@@ -1419,6 +1543,24 @@ function movementDetail(movement: KardexMovement) {
   width: 4rem;
   padding: 0.35rem;
   text-align: center;
+}
+
+.kardex-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--frost-100);
+}
+
+.kardex-filters > :deep(.p-inputtext) {
+  min-width: 0;
+  width: 11rem;
+}
+
+.kardex-filters > :deep(.kardex-type-select) {
+  width: 12rem;
 }
 
 /* ------------------------------------------------------------------ */

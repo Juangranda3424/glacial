@@ -3,6 +3,7 @@ import * as authService from '../services/auth.service.js';
 import type { TokenPayload } from '../services/jwt.service.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { HttpError } from '../errors/http.error.js';
+import { logCrudOperation } from '../services/audit.service.js';
 
 const findUser = async (id: string) => {
     const user = await authService.getProfileByIdService(id);
@@ -30,11 +31,35 @@ export const getById = async (req: Request, res: Response) => {
     res.json(await findUser(String(req.params['id'])));
 };
 
+export const create = async (req: Request, res: Response) => {
+    const user = currentUser(res);
+    const data = req.body as authService.CreateUserByAdminInput;
+    const result = await authService.createUserByAdmin(data);
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'USUARIO',
+        action: 'CREATE',
+        newValue: result,
+        ip: req.ip ?? null,
+    });
+    res.status(201).json(result);
+};
+
 export const update = async (req: Request, res: Response) => {
+    const user = currentUser(res);
     const id = String(req.params['id']);
-    await findUser(id);
+    const oldUser = await findUser(id);
     const data = req.body as authService.UpdateProfileInput;
-    res.json(await authService.updateProfileService(id, data));
+    const result = await authService.updateProfileService(id, data);
+    await logCrudOperation({
+        userId: user.sub,
+        entity: 'USUARIO',
+        action: 'UPDATE',
+        oldValue: oldUser,
+        newValue: result,
+        ip: req.ip ?? null,
+    });
+    res.json(result);
 };
 
 export const changeMyPassword = async (req: Request, res: Response) => {
@@ -48,5 +73,12 @@ export const changeMyPassword = async (req: Request, res: Response) => {
         throw new HttpError(400, 'La contraseña actual no es correcta');
     }
     await authService.changePassword(sub, newPassword);
+    await logCrudOperation({
+        userId: sub,
+        entity: 'USUARIO',
+        action: 'UPDATE',
+        newValue: { id: sub, action: 'PASSWORD_CHANGE' },
+        ip: req.ip ?? null,
+    });
     res.status(204).end();
 };

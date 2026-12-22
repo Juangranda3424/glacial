@@ -1,16 +1,39 @@
 from fastapi import Request, status
+from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
 from jwt import PyJWTError
 from src.errors.http_error import HttpError
+from src.middlewares.audit import log_access_denied
+
+
+def _audit_context(request: Request):
+    if request is None:
+        return {"method": None, "path": None, "ip": None}
+    ip = request.client.host if request.client else None
+    return {
+        "method": request.method,
+        "path": request.url.path,
+        "ip": ip,
+    }
 
 
 async def http_error_handler(request: Request, exc: HttpError):
+    if exc.status in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
+        log_access_denied(exc.status, exc.message, **_audit_context(request))
     return JSONResponse(
         status_code=exc.status,
         content={"message": exc.message}
+    )
+
+
+async def http_exception_handler(request: Request, exc: HTTPException):
+    if exc.status_code in (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN):
+        log_access_denied(exc.status_code, str(exc.detail), **_audit_context(request))
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=getattr(exc, "headers", None),
     )
 
 
@@ -24,6 +47,11 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 async def general_exception_handler(request: Request, exc: Exception):
     # Errores de JWT
     if isinstance(exc, PyJWTError):
+        log_access_denied(
+            status.HTTP_401_UNAUTHORIZED,
+            "Token inválido o vencido",
+            **_audit_context(request),
+        )
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
             content={"message": "Token inválido o vencido"}

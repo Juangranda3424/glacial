@@ -94,6 +94,17 @@ describe('BodegueroView overview (integration)', () => {
 });
 
 describe('BodegueroView reorder point (integration)', () => {
+  it('lets the warehouse keeper configure an active product without a reorder point', async () => {
+    app.products = [...app.products, { ...unconfigured(), isActive: true }];
+    const wrapper = mountView();
+
+    await wrapper.find('button[aria-label="Configurar punto de reorden"]').trigger('click');
+    await flushPromises();
+
+    expect(bodyText()).toContain('Ajustar Punto de Reorden');
+    expect(bodyText()).toContain('Vaso Menta (SKU-D)');
+  });
+
   it('opens the dialog with a suggested quantity and saves the new reorder point', async () => {
     const wrapper = mountView();
     await wrapper.find('button[aria-label="Ajustar punto de reorden"]').trigger('click');
@@ -573,5 +584,115 @@ describe('BodegueroView suppliers (integration)', () => {
     buttonByLabel('Eliminar proveedor').click();
     await flushPromises();
     expect(dialog('Solicitud de Reabastecimiento').textContent).not.toContain('RUC: 0992345678001');
+  });
+});
+
+describe('BodegueroView kardex filters (integration)', () => {
+  beforeEach(() => {
+    // Override the mock for movements to resolve immediately for these tests
+    mock.on('GET', '/api/movements', { data: [], total: 0, page: 1, limit: 100 });
+  });
+
+  it('applies kardex filters and loads filtered movements', async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as { kardexFilters: any; applyKardexFilters: () => Promise<void>; kardexLoading: any };
+
+    vm.kardexFilters.q = 'test';
+    vm.kardexFilters.desde = '2026-12-01';
+    vm.kardexFilters.hasta = '2026-12-31';
+    vm.kardexFilters.tipo = 'entrada';
+
+    await vm.applyKardexFilters();
+    await flushPromises();
+
+    expect(vm.kardexLoading).toBe(false);
+  });
+
+  it('clears kardex filters and reloads movements', async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as { kardexFilters: any; clearKardexFilters: () => Promise<void>; kardexLoading: any };
+
+    vm.kardexFilters.q = 'test';
+    vm.kardexFilters.desde = '2026-12-01';
+    vm.kardexFilters.hasta = '2026-12-31';
+    vm.kardexFilters.tipo = 'entrada';
+
+    await vm.clearKardexFilters();
+    await flushPromises();
+
+    expect(vm.kardexFilters.q).toBe('');
+    expect(vm.kardexFilters.desde).toBe('');
+    expect(vm.kardexFilters.hasta).toBe('');
+    expect(vm.kardexFilters.tipo).toBe(null);
+    expect(vm.kardexLoading).toBe(false);
+  });
+
+  it('shows En tránsito label when product has active replenishment', () => {
+    app.replenishments = [
+      {
+        id: 'r1',
+        items: [{ productId: IDS.prodB, productName: 'Cono', quantity: 10, price: 3 }],
+        total: 30,
+        status: 'en_transito',
+        createdAt: '2026-12-01',
+        createdBy: 'Beto',
+        supplier: 'Helados Industrial',
+        requiresApproval: false,
+      },
+    ];
+    const wrapper = mountView();
+    const vm = wrapper.vm as { criticalStatusLabel: (p: any) => string };
+    const product = app.products.find((p) => p.id === IDS.prodB);
+    expect(vm.criticalStatusLabel(product)).toBe('En tránsito');
+  });
+
+  it('shows danger severity when stock is very low', () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as { criticalStatusSeverity: (p: any) => string };
+    const product = app.products.find((p) => p.id === IDS.prodB); // stock 5, reorderPoint 20
+    expect(vm.criticalStatusSeverity(product)).toBe('danger');
+  });
+
+  it('shows warn severity when stock is moderately low', () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as { criticalStatusSeverity: (p: any) => string };
+    const product = app.products.find((p) => p.id === IDS.prodC); // stock 15, reorderPoint 20
+    expect(vm.criticalStatusSeverity(product)).toBe('warn');
+  });
+
+  it('triggers kardex filter search on Enter key', async () => {
+    const wrapper = mountView();
+    const vm = wrapper.vm as { kardexFilters: any; applyKardexFilters: () => Promise<void> };
+    const searchInput = wrapper.find('input[aria-label="Buscar por nombre o SKU"]');
+
+    vm.kardexFilters.q = 'test';
+    await searchInput.trigger('keyup.enter');
+    await flushPromises();
+
+    // Should have been called
+    expect(mock.callsTo('GET', '/api/movements').length).toBeGreaterThan(0);
+  });
+
+  it('opens reorder dialog for a product', async () => {
+    const wrapper = mountView();
+    const reorderButton = wrapper.find('button[aria-label="Ajustar punto de reorden"]');
+    await reorderButton.trigger('click');
+    await flushPromises();
+
+    const modal = dialog('Ajustar Punto de Reorden');
+    expect(modal).toBeTruthy();
+  });
+
+  it('renders and updates kardex filter inputs', async () => {
+    const wrapper = mountView();
+    await wrapper.find('input[aria-label="Buscar por nombre o SKU"]').setValue('Paleta');
+    await wrapper.find('input[aria-label="Fecha desde"]').setValue('2026-12-01');
+    await wrapper.find('input[aria-label="Fecha hasta"]').setValue('2026-12-31');
+    wrapper.findAllComponents(Select).find((select) => select.classes().includes('kardex-type-select'))!
+      .vm.$emit('update:modelValue', 'ENTRADA');
+    await flushPromises();
+
+    const vm = wrapper.vm as { kardexFilters: { q: string; desde: string; hasta: string; tipo: string } };
+    expect(vm.kardexFilters).toEqual({ q: 'Paleta', desde: '2026-12-01', hasta: '2026-12-31', tipo: 'ENTRADA' });
   });
 });

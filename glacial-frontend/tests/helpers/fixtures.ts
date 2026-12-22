@@ -295,6 +295,7 @@ export function makeProduct(overrides: Partial<Product> = {}): Product {
     abcClass: 'A',
     isActive: true,
     has3DModel: true,
+    modelUrl: 'models/paleta.glb',
     ...overrides,
   };
 }

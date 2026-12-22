@@ -28,6 +28,16 @@ async def me(payload = Depends(verify_token)):
     return await get_my_perfil(payload)
 
 
+@router.post(
+    "/generar-sugerencias",
+    summary="Generar sugerencias semanales de recompra",
+    description="Calcula Fc/FEA para clientes y genera notificaciones semanales para vendedor o gerente. Requiere rol ADMIN.",
+    dependencies=[Depends(has_role(['ADMIN']))]
+)
+async def generar_sugerencias_semanales():
+    return await generar_sugerencias()
+
+
 @router.get(
     "/{id}",
     summary="Obtener perfil por ID",

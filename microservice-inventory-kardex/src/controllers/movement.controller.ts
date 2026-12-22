@@ -3,10 +3,30 @@ import * as service from '../services/movement.service.js';
 import { kardexQuerySchema, listMovementsQuerySchema } from '../dtos/movement.dto.js';
 import { idParamSchema } from '../dtos/common.dto.js';
 import { currentUser } from '../middlewares/auth.middleware.js';
+import { logCrudOperation } from '../services/audit.service.js';
 
 export const create = async (req: Request, res: Response) => {
     // El bodeguero sale del token, nunca del body
-    res.status(201).json(await service.registerMovement(req.body, currentUser(res).sub));
+    const userId = currentUser(res).sub;
+    const result = await service.registerMovement(req.body, userId);
+
+    // Registrar auditoría para ajustes de inventario (RN-02)
+    if (req.body.tipo_movimiento === 'AJUSTE_POSITIVO' || req.body.tipo_movimiento === 'AJUSTE_NEGATIVO') {
+        await logCrudOperation({
+            userId,
+            entity: 'MOVIMIENTO_INVENTARIO',
+            action: 'CREATE',
+            newValue: {
+                id_producto: req.body.id_producto,
+                tipo_movimiento: req.body.tipo_movimiento,
+                cantidad: req.body.cantidad,
+                justificacion: req.body.observacion,
+            },
+            ip: req.ip ?? null,
+        });
+    }
+
+    res.status(201).json(result);
 };
 
 export const list = async (req: Request, res: Response) => {

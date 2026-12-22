@@ -43,6 +43,23 @@ export const movementRepository = {
         if (f.desde) query = query.gte('fecha_movimiento', startOfDay(f.desde));
         if (f.hasta) query = query.lte('fecha_movimiento', endOfDay(f.hasta));
 
+        // El texto libre se resuelve primero sobre producto (nombre/SKU) para
+        // filtrar movimientos por esos IDs en una sola consulta posterior.
+        if (f.q) {
+            const safe = f.q.replace(/[,()\\]/g, ' ').trim();
+            if (!safe) return { data: [], page: f.page, limit: f.limit, total: 0 };
+            const term = `%${safe}%`;
+            const { data: productos, error: errorProductos } = await supabase
+                .from('producto')
+                .select('id_producto')
+                .or(`nombre.ilike.${term},codigo_sku.ilike.${term}`)
+                .limit(1000);
+            if (errorProductos) throw errorProductos;
+            const ids = (productos ?? []).map((p) => p.id_producto);
+            if (ids.length === 0) return { data: [], page: f.page, limit: f.limit, total: 0 };
+            query = query.in('id_producto', ids);
+        }
+
         const { data, error, count } = await query;
         if (error) throw error;
         return {

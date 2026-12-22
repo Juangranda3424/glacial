@@ -43,6 +43,16 @@ class NotificacionRepository:
             raise result.error
         return NotificacionRecompra(**result.data)
 
+    async def registrar_resultado(self, id: str, estado: str, intentos: int, error: str | None) -> NotificacionRecompra:
+        result = supabase.table(self.TABLE).update({
+            'estado_envio': estado,
+            'intentos_envio': intentos,
+            'ultimo_error': error,
+        }).eq('id_notificacion', id).select().single().execute()
+        if result.error:
+            raise result.error
+        return NotificacionRecompra(**result.data)
+
     async def delete(self, id: str) -> None:
         result = supabase.table(self.TABLE).delete().eq('id_notificacion', id).execute()
         if result.error:

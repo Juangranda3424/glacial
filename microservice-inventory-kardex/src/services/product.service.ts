@@ -3,6 +3,7 @@ import { movementRepository } from '../repositories/movement.repository.js';
 import { categoryRepository } from '../repositories/category.repository.js';
 import { HttpError } from '../errors/http.error.js';
 import type { CreateProductInput, ListProductsQuery, UpdateProductInput } from '../dtos/product.dto.js';
+import type { Express } from 'express';
 
 export const getProduct = async (id: string) => {
     const product = await productRepository.getById(id);
@@ -47,3 +48,22 @@ export const updateProduct = async (id: string, changes: UpdateProductInput) => 
 
 /** Baja lógica: el historial del kardex debe conservarse */
 export const deactivateProduct = (id: string) => updateProduct(id, { estado: false });
+
+/**
+ * Actualiza el modelo 3D de un producto.
+ * Por ahora, convierte el archivo a base64 data URL.
+ * En producción, esto debería usar un servicio de almacenamiento (S3, etc.)
+ */
+export const updateProduct3DModel = async (id: string, file: Express.Multer.File): Promise<string> => {
+    await getProduct(id);
+
+    const fileExtension = file.originalname.split('.').pop()?.toLowerCase();
+    const mimeType = file.mimetype === 'model/gltf-binary' ? 'model/gltf-binary' : 'model/gltf+json';
+
+    const base64Data = file.buffer.toString('base64');
+    const dataUrl = `data:${mimeType};base64,${base64Data}`;
+
+    await productRepository.update(id, { url_modelo_3d: dataUrl });
+
+    return dataUrl;
+};

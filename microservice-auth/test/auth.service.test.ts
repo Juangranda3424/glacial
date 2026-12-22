@@ -12,6 +12,11 @@ import { roleRepository } from '../src/repositories/role.repository.js';
 import { userRoleRepository } from '../src/repositories/user.role.respository.js';
 import { buildProfile } from './fixtures.js';
 
+vi.mock('../src/config/supabase.js', async () => {
+    const m = await import('./supabase.mock.js');
+    return { supabase: m.fakeSupabase };
+});
+
 const profile = buildProfile();
 
 const safeUser = {
@@ -34,7 +39,7 @@ describe('auth.service.register', () => {
         const createFull = vi.spyOn(userRepository, 'createFull');
 
         await expect(authService.register(registerInput)).rejects.toThrow(
-            'El usuario ya está registrado'
+            /usuario.*registrado/i
         );
         expect(createFull).not.toHaveBeenCalled();
     });
@@ -46,7 +51,7 @@ describe('auth.service.register', () => {
         await expect(authService.register(registerInput)).rejects.toThrow(
             'No existe el rol CLIENTE'
         );
-    });
+    }, 10000);
 
     it('crea el usuario con rol CLIENTE y contraseña hasheada, y devuelve tokens', async () => {
         vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
@@ -257,5 +262,280 @@ describe('auth.service consultas', () => {
 
         await expect(authService.getProfileByIdService('x')).resolves.toBe(profile);
         expect(getFull).toHaveBeenCalledWith('x');
+    });
+});
+
+describe('auth.service.register - validaciones de persona', () => {
+    it('rechaza si la identificación ya existe', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue({
+            id_persona: 'p1',
+            identificacion: '1234567890',
+            nombres: 'Otra',
+            apellidos: 'Persona',
+            correo: null,
+            telefono: null,
+            direccion: null,
+            estado: true,
+        });
+
+        await expect(authService.register(registerInput)).rejects.toThrow(/identificaci.*registrada/i);
+    });
+
+    it('rechaza si el correo ya existe', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue(null);
+        vi.spyOn(personRepository, 'getByEmail').mockResolvedValue({
+            id_persona: 'p2',
+            identificacion: '9999999999',
+            nombres: 'Otra',
+            apellidos: 'Persona',
+            correo: 'ana@example.com',
+            telefono: null,
+            direccion: null,
+            estado: true,
+        });
+
+        await expect(
+            authService.register({
+                ...registerInput,
+                person: { ...registerInput.person, correo: 'ana@example.com' },
+            })
+        ).rejects.toThrow(/correo.*registrado/i);
+    });
+
+
+    it('permite registro cuando el correo no está duplicado', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue(null);
+        vi.spyOn(personRepository, 'getByEmail').mockResolvedValue(null);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue({
+            id_rol: 'role-cliente',
+            nombre: 'CLIENTE',
+            estado: true,
+            descripcion: null,
+        });
+        vi.spyOn(userRepository, 'createFull').mockResolvedValue({
+            ...profile,
+            roles: [{ estado: true, rol: { id_rol: 'role-cliente', nombre: 'CLIENTE', estado: true } }],
+        });
+
+        const result = await authService.register({
+            ...registerInput,
+            person: { ...registerInput.person, correo: 'ana@example.com' },
+        });
+
+        expect(result.accessToken).toBeTruthy();
+    });
+});
+
+describe('auth.service.createUserByAdmin', () => {
+    const adminInput = {
+        person: { identificacion: '1234567890', nombres: 'Ana', apellidos: 'Pérez' },
+        username: 'ana_admin',
+        password: 'ClaveSegura123',
+        roleId: 'role-admin',
+    };
+
+    it('rechaza si el username ya existe', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(true);
+
+        await expect(authService.createUserByAdmin(adminInput)).rejects.toThrow(/usuario.*registrado/i);
+    });
+
+    it('rechaza si el rol no existe', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue(null);
+        vi.spyOn(roleRepository, 'getById').mockResolvedValue(null);
+
+        await expect(authService.createUserByAdmin(adminInput)).rejects.toThrow(/rol seleccionado no es v/i);
+    });
+
+    it('rechaza si el rol está inactivo', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue(null);
+        vi.spyOn(roleRepository, 'getById').mockResolvedValue({
+            id_rol: 'role-admin',
+            nombre: 'ADMIN',
+            estado: false,
+            descripcion: null,
+        });
+
+        await expect(authService.createUserByAdmin(adminInput)).rejects.toThrow(/rol seleccionado no es v/i);
+    });
+
+    it('crea el usuario con el rol indicado', async () => {
+        vi.spyOn(userRepository, 'usernameExists').mockResolvedValue(false);
+        vi.spyOn(personRepository, 'getByIdentification').mockResolvedValue(null);
+        vi.spyOn(roleRepository, 'getById').mockResolvedValue({
+            id_rol: 'role-admin',
+            nombre: 'ADMIN',
+            estado: true,
+            descripcion: null,
+        });
+        const createFull = vi.spyOn(userRepository, 'createFull').mockResolvedValue({
+            ...profile,
+            username: 'ana_admin',
+            roles: [{ estado: true, rol: { id_rol: 'role-admin', nombre: 'ADMIN', estado: true } }],
+        });
+
+        const result = await authService.createUserByAdmin(adminInput);
+
+        expect(createFull).toHaveBeenCalledTimes(1);
+        const arg = createFull.mock.calls[0][0];
+        expect(arg.roleIds).toEqual(['role-admin']);
+        expect(arg.username).toBe('ana_admin');
+        expect(await comparePassword('ClaveSegura123', arg.password_hash)).toBe(true);
+        expect(result.username).toBe('ana_admin');
+    });
+});
+
+describe('auth.service.updateProfileService - protección de último admin', () => {
+    const adminRole = { id_rol: 'role-admin', nombre: 'ADMIN', estado: true, descripcion: null };
+
+    it('impide desactivar al único administrador activo', async () => {
+        vi.spyOn(userRepository, 'getById').mockImplementation(async (id) => {
+            if (id === safeUser.id_usuario) return safeUser;
+            return null;
+        });
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue([safeUser.id_usuario]);
+
+        await expect(
+            authService.updateProfileService(safeUser.id_usuario, { estado: false })
+        ).rejects.toThrow(/administrador activo/i);
+    });
+
+    it('permite desactivar un admin si existe otro admin activo', async () => {
+        const otherId = '99999999-9999-9999-9999-999999999999';
+        vi.spyOn(userRepository, 'getById').mockImplementation(async (id) => {
+            if (id === safeUser.id_usuario) return safeUser;
+            if (id === otherId) return { ...safeUser, id_usuario: otherId, estado: true };
+            return null;
+        });
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue([safeUser.id_usuario, otherId]);
+        vi.spyOn(userRepository, 'update').mockResolvedValue({ ...safeUser, estado: false });
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue({ ...profile, estado: false });
+
+        const result = await authService.updateProfileService(safeUser.id_usuario, { estado: false });
+
+        expect(result.estado).toBe(false);
+    });
+
+    it('impide quitar el rol ADMIN al único administrador activo', async () => {
+        vi.spyOn(userRepository, 'getById').mockResolvedValue(safeUser);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'hasRole').mockResolvedValue(true);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue([safeUser.id_usuario]);
+
+        await expect(
+            authService.updateProfileService(safeUser.id_usuario, { roleIds: ['role-vendedor'] })
+        ).rejects.toThrow(/administrador activo/i);
+    });
+
+    it('permite cambiar roles cuando el admin no es el último activo', async () => {
+        const otherId = '99999999-9999-9999-9999-999999999999';
+        vi.spyOn(userRepository, 'getById').mockImplementation(async (id) => {
+            if (id === safeUser.id_usuario) return safeUser;
+            if (id === otherId) return { ...safeUser, id_usuario: otherId, estado: true };
+            return null;
+        });
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'hasRole').mockResolvedValue(true);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue([safeUser.id_usuario, otherId]);
+        vi.spyOn(userRoleRepository, 'listByUser').mockResolvedValue([
+            {
+                id_usuario_rol: 'ur-1',
+                id_usuario: safeUser.id_usuario,
+                id_rol: 'role-admin',
+                estado: true,
+                fecha_asignacion: '2026-01-01T00:00:00.000Z',
+                rol: { id_rol: 'role-admin', nombre: 'ADMIN', estado: true, descripcion: null },
+            },
+        ]);
+        const deactivate = vi.spyOn(userRoleRepository, 'deactivate').mockResolvedValue(undefined);
+        const assignMany = vi.spyOn(userRoleRepository, 'assignMany').mockResolvedValue([]);
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue(profile);
+
+        await authService.updateProfileService(safeUser.id_usuario, { roleIds: ['role-vendedor'] });
+
+        expect(deactivate).toHaveBeenCalledWith(safeUser.id_usuario, 'role-admin');
+        expect(assignMany).toHaveBeenCalledWith(safeUser.id_usuario, ['role-vendedor']);
+    });
+
+    it('no bloquea por admin cuando el rol ADMIN no existe', async () => {
+        vi.spyOn(userRepository, 'getById').mockResolvedValue(safeUser);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(null);
+        vi.spyOn(userRepository, 'update').mockResolvedValue({ ...safeUser, estado: false });
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue({ ...profile, estado: false });
+
+        const result = await authService.updateProfileService(safeUser.id_usuario, { estado: false });
+
+        expect(result.estado).toBe(false);
+    });
+
+    it('no bloquea cambio de roles cuando el usuario no es admin actual', async () => {
+        vi.spyOn(userRepository, 'getById').mockResolvedValue(safeUser);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'hasRole').mockResolvedValue(false);
+        vi.spyOn(userRoleRepository, 'listByUser').mockResolvedValue([]);
+        const assignMany = vi.spyOn(userRoleRepository, 'assignMany').mockResolvedValue([]);
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue(profile);
+
+        await authService.updateProfileService(safeUser.id_usuario, { roleIds: ['role-vendedor'] });
+
+        expect(assignMany).toHaveBeenCalledWith(safeUser.id_usuario, ['role-vendedor']);
+    });
+
+    it('permite desactivar si el usuario admin no está en la lista asignada', async () => {
+        vi.spyOn(userRepository, 'getById').mockResolvedValue(safeUser);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue(['other-admin-id']);
+        vi.spyOn(userRepository, 'update').mockResolvedValue({ ...safeUser, estado: false });
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue({ ...profile, estado: false });
+
+        const result = await authService.updateProfileService(safeUser.id_usuario, { estado: false });
+
+        expect(result.estado).toBe(false);
+    });
+
+    it('cuenta solo admins activos al validar el último admin', async () => {
+        const otherId = '99999999-9999-9999-9999-999999999999';
+        vi.spyOn(userRepository, 'getById').mockImplementation(async (id) => {
+            if (id === safeUser.id_usuario) return safeUser;
+            if (id === otherId) return { ...safeUser, id_usuario: otherId, estado: false };
+            return null;
+        });
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'listUserIdsByRole').mockResolvedValue([safeUser.id_usuario, otherId]);
+
+        await expect(
+            authService.updateProfileService(safeUser.id_usuario, { estado: false })
+        ).rejects.toThrow(/administrador activo/i);
+    });
+
+    it('conserva roles asignados que siguen presentes', async () => {
+        vi.spyOn(userRepository, 'getById').mockResolvedValue(safeUser);
+        vi.spyOn(roleRepository, 'getByName').mockResolvedValue(adminRole);
+        vi.spyOn(userRoleRepository, 'hasRole').mockResolvedValue(false);
+        vi.spyOn(userRoleRepository, 'listByUser').mockResolvedValue([
+            {
+                id_usuario_rol: 'ur-1',
+                id_usuario: safeUser.id_usuario,
+                id_rol: 'role-vendedor',
+                estado: true,
+                fecha_asignacion: '2026-01-01T00:00:00.000Z',
+                rol: { id_rol: 'role-vendedor', nombre: 'VENDEDOR', estado: true, descripcion: null },
+            },
+        ]);
+        const deactivate = vi.spyOn(userRoleRepository, 'deactivate').mockResolvedValue(undefined);
+        const assignMany = vi.spyOn(userRoleRepository, 'assignMany').mockResolvedValue([]);
+        vi.spyOn(userRepository, 'getFull').mockResolvedValue(profile);
+
+        await authService.updateProfileService(safeUser.id_usuario, { roleIds: ['role-vendedor'] });
+
+        expect(deactivate).not.toHaveBeenCalled();
+        expect(assignMany).toHaveBeenCalledWith(safeUser.id_usuario, ['role-vendedor']);
     });
 });

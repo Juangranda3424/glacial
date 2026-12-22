@@ -8,11 +8,11 @@
     <div class="page-head-row">
       <div>
         <p class="eyebrow">Panel comercial</p>
-        <h2 class="page-title">Sugerencias de Recompra</h2>
+        <h2 class="page-title">Sugerencias de recompra</h2>
       </div>
       <Button class="badge-count" severity="secondary" outlined @click="showOrders = true">
         <i class="pi pi-file"></i>
-        <span>Mis Pedidos</span>
+        <span>Mis pedidos</span>
         <span v-if="app.orders.length > 0" class="floating-count">{{ app.orders.length }}</span>
       </Button>
     </div>
@@ -28,10 +28,16 @@
       <KpiCard icon="pi-chart-line" label="Normal" :value="normalClients.length" tone="emerald" />
     </div>
 
+    <div v-if="app.clients.length === 0" class="card empty-state">
+      <i class="pi pi-users"></i>
+      <p>No hay clientes con datos de consumo disponibles.</p>
+      <small>Los clientes aparecerán aquí cuando existan compras registradas o perfiles de consumo.</small>
+    </div>
+
     <section v-if="urgentClients.length > 0" class="client-group">
       <h3 class="group-title danger">
         <i class="pi pi-exclamation-triangle"></i>
-        <span>Recompra Urgente</span>
+        <span>Recompra urgente</span>
       </h3>
       <div class="stack-3">
         <ClientCard
@@ -47,7 +53,7 @@
     <section v-if="upcomingClients.length > 0" class="client-group">
       <h3 class="group-title warning">
         <i class="pi pi-clock"></i>
-        <span>Próximos a Agotar</span>
+        <span>Próximos a agotar</span>
       </h3>
       <div class="stack-3">
         <ClientCard
@@ -63,7 +69,7 @@
     <section v-if="normalClients.length > 0" class="client-group">
       <h3 class="group-title success">
         <i class="pi pi-check"></i>
-        <span>Stock Suficiente</span>
+        <span>Stock suficiente</span>
       </h3>
       <div class="stack-3">
         <ClientCard

@@ -28,25 +28,25 @@ afterEach(() => {
 describe('VendedorView (integration)', () => {
   it('groups clients by repurchase urgency and counts them in the KPIs', () => {
     const wrapper = mount(VendedorView);
-    expect(wrapper.text()).toContain('Sugerencias de Recompra');
+    expect(wrapper.text()).toContain('Sugerencias de recompra');
     const kpis = wrapper.findAll('.kpi-card').map((k) => [k.find('.kpi-label').text(), k.find('.kpi-value').text()]);
     expect(kpis).toEqual([
       ['Urgentes', '1'],
       ['Próximos', '1'],
       ['Normal', '1'],
     ]);
-    expect(wrapper.text()).toContain('Recompra Urgente');
-    expect(wrapper.text()).toContain('Próximos a Agotar');
-    expect(wrapper.text()).toContain('Stock Suficiente');
+    expect(wrapper.text()).toContain('Recompra urgente');
+    expect(wrapper.text()).toContain('Próximos a agotar');
+    expect(wrapper.text()).toContain('Stock suficiente');
     expect(wrapper.findAll('.client-card')).toHaveLength(3);
   });
 
   it('hides empty groups', () => {
     app.clients = [makeClient({ status: 'normal' })];
     const wrapper = mount(VendedorView);
-    expect(wrapper.text()).not.toContain('Recompra Urgente');
-    expect(wrapper.text()).not.toContain('Próximos a Agotar');
-    expect(wrapper.text()).toContain('Stock Suficiente');
+    expect(wrapper.text()).not.toContain('Recompra urgente');
+    expect(wrapper.text()).not.toContain('Próximos a agotar');
+    expect(wrapper.text()).toContain('Stock suficiente');
   });
 
   it('sends a repurchase reminder as a notification and clears the banner after a delay', async () => {

@@ -27,8 +27,10 @@ import {
 } from '@/lib/api';
 import type {
   ConsumptionProfileDto,
+  InventoryMovementType,
   OrderDto,
   ProductDto,
+  Query,
   StockAlertDto,
   SupplierDto,
   UserDto,
@@ -359,6 +361,7 @@ function mapProduct(dto: ProductDto, previous?: Product): Product {
     abcClass: (dto.clasificacion_abc ?? previous?.abcClass ?? 'C') as Product['abcClass'],
     isActive: dto.estado,
     has3DModel: Boolean(dto.url_modelo_3d),
+    modelUrl: dto.url_modelo_3d ?? null,
   };
 }
 
@@ -404,10 +407,23 @@ function mapMovement(dto: {
   };
 }
 
-async function loadMovements() {
+export interface MovementFilters {
+  q?: string;
+  desde?: string;
+  hasta?: string;
+  tipo?: InventoryMovementType;
+}
+
+export async function loadMovements(filters: MovementFilters = {}) {
   if (!isStaffRole()) return;
   try {
-    const page = await inventoryApi.listMovements();
+    const query: Query = { page: 1, limit: 100 };
+    if (filters.q?.trim()) query['q'] = filters.q.trim();
+    if (filters.desde) query['desde'] = filters.desde;
+    if (filters.hasta) query['hasta'] = filters.hasta;
+    if (filters.tipo) query['tipo'] = filters.tipo;
+
+    const page = await inventoryApi.listMovements(query);
     app.movements = page.data.map(mapMovement);
   } catch (error) {
     console.warn('[glacial] No se pudo cargar el kardex', error);
@@ -554,13 +570,11 @@ async function loadClients() {
     /* v8 ignore next 2 */
     if (users.length === 0) await loadUsers();
 
-    if (currentRole === 'gerente') {
-      try {
-        const page = await commercialApi.listConsumptionProfiles();
-        consumptionProfiles = page.data;
-      } catch {
-        consumptionProfiles = [];
-      }
+    try {
+      const page = await commercialApi.listConsumptionProfiles();
+      consumptionProfiles = page.data;
+    } catch {
+      consumptionProfiles = [];
     }
 
     clientProfileActivity.clear();
@@ -956,7 +970,7 @@ export function updateOrderItems(id: string, items: OrderDraftItem[]) {
   });
 }
 
-export function confirmOrder(id: string): { success: boolean; error?: string } {
+export async function confirmOrder(id: string): Promise<{ success: boolean; error?: string }> {
   const order = app.orders.find((o) => o.id === id);
   if (!order) return { success: false, error: 'Pedido no encontrado' };
 
@@ -971,17 +985,19 @@ export function confirmOrder(id: string): { success: boolean; error?: string } {
     }
   }
 
+  if (isUuid(id)) {
+    try {
+      await commercialApi.confirmOrder(id, order.total);
+    } catch (error) {
+      console.warn('[glacial] No se pudo confirmar el pedido', error);
+      void loadOrders();
+      return { success: false, error: apiErrorMessage(error, 'No se pudo confirmar el pedido.') };
+    }
+  }
+
   app.orders = app.orders.map((o) => (o.id === id ? { ...o, status: 'confirmado' as OrderStatus } : o));
 
-  if (isUuid(id)) {
-    void commercialApi
-      .updateOrder(id, { estado_pedido: 'confirmado', total: order.total })
-      .then(() => loadOrders())
-      .catch((error) => {
-        console.warn('[glacial] No se pudo confirmar el pedido', error);
-        void loadOrders();
-      });
-  }
+  if (isUuid(id)) void loadOrders();
 
   return { success: true };
 }

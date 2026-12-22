@@ -254,6 +254,42 @@ describe('movementRepository', () => {
         await expect(movementRepository.list({ page: 1, limit: 20 })).rejects.toBe(dbError);
     });
 
+    it('list con búsqueda solo de caracteres especiales devuelve una página vacía', async () => {
+        const [main] = mock.current.enqueue({ data: null });
+        const result = await movementRepository.list({ page: 1, limit: 20, q: ' ,()\\ ' });
+
+        expect(result).toEqual({ data: [], page: 1, limit: 20, total: 0 });
+        expect(mock.current.client.from).toHaveBeenCalledTimes(1);
+        expect(callsOf(main!, 'in')).toEqual([]);
+    });
+
+    it('list propaga el error al buscar productos por texto', async () => {
+        mock.current.enqueue({ data: [] }, { error: dbError });
+        await expect(movementRepository.list({ page: 1, limit: 20, q: 'guante' })).rejects.toBe(dbError);
+    });
+
+    it('list devuelve vacío cuando la búsqueda no encuentra productos', async () => {
+        const [main, products] = mock.current.enqueue({ data: [] }, { data: null });
+        const result = await movementRepository.list({ page: 1, limit: 20, q: 'guante' });
+
+        expect(callsOf(products!, 'or')).toEqual([['nombre.ilike.%guante%,codigo_sku.ilike.%guante%']]);
+        expect(callsOf(products!, 'limit')).toEqual([[1000]]);
+        expect(callsOf(main!, 'in')).toEqual([]);
+        expect(result).toEqual({ data: [], page: 1, limit: 20, total: 0 });
+    });
+
+    it('list filtra los movimientos por los productos encontrados', async () => {
+        const [main, products] = mock.current.enqueue(
+            { data: [{ id_movimiento: 'm1' }], count: 1 },
+            { data: [{ id_producto: 'p1' }, { id_producto: 'p2' }] }
+        );
+        const result = await movementRepository.list({ page: 1, limit: 20, q: '  guante  ' });
+
+        expect(callsOf(products!, 'or')).toEqual([['nombre.ilike.%guante%,codigo_sku.ilike.%guante%']]);
+        expect(callsOf(main!, 'in')).toEqual([['id_producto', ['p1', 'p2']]]);
+        expect(result).toEqual({ data: [{ id_movimiento: 'm1' }], page: 1, limit: 20, total: 1 });
+    });
+
     it('listByProduct filtra por producto, fechas y limita', async () => {
         const [b] = mock.current.enqueue({ data: [{ id_movimiento: 'm1' }] });
         const result = await movementRepository.listByProduct('p1', {

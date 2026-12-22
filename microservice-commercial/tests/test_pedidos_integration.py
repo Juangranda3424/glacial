@@ -170,14 +170,14 @@ def test_bodeguero_sin_estado_400(client, auth_headers, monkeypatch):
 def test_cliente_confirma_su_pedido(client, auth_headers, monkeypatch):
     pedido = build_pedido()
     stub_pedido_existente(monkeypatch, pedido)
-    actualizar = stub(monkeypatch, PEDIDO_REPO, "update", return_value=pedido)
+    confirmar = stub(monkeypatch, PEDIDO_REPO, "confirmar", return_value=pedido)
 
     response = client.patch(
         f"{BASE}{pedido.id_pedido}", json={"estado_pedido": "Confirmado"}, headers=auth_headers(["CLIENTE"])
     )
 
     assert response.status_code == 200
-    assert actualizar.await_args.args[1].estado_pedido == "Confirmado"
+    confirmar.assert_awaited_once_with(str(pedido.id_pedido))
 
 
 def test_cliente_no_puede_modificar_pedido_ajeno_403(client, auth_headers, monkeypatch):
